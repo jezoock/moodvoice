@@ -7,11 +7,21 @@ import 'package:moodvoice_flutter/features/auth/presentation/screens/biometric_s
 import 'package:moodvoice_flutter/features/auth/presentation/screens/pin_setup_screen.dart';
 import 'package:moodvoice_flutter/features/auth/providers/auth_providers.dart';
 import 'package:moodvoice_flutter/features/home/presentation/screens/home_screen.dart';
+import 'package:moodvoice_flutter/features/onboarding/presentation/screens/onboarding_flow_screen.dart';
+import 'package:moodvoice_flutter/features/onboarding/providers/onboarding_completion_provider.dart';
 
 /// Route paths for the app
 abstract final class AppRoutes {
   static const String home = '/';
+
+  // Onboarding routes (Story 1.3)
   static const String onboarding = '/onboarding';
+  static const String onboardingWelcome = '/onboarding/welcome';
+  static const String onboardingVoiceAnalysis = '/onboarding/voice-analysis';
+  static const String onboardingProcessing = '/onboarding/processing';
+
+  // Consent route placeholder (Story 1.4)
+  static const String consent = '/consent';
 
   // Auth routes (Story 1.2)
   static const String auth = '/auth';
@@ -34,11 +44,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   // Watch auth state for redirects
   final authState = ref.watch(authStateProvider);
 
+  // Watch onboarding completion state (Story 1.3)
+  final onboardingComplete = ref.watch(asyncIsWelcomeFlowCompleteProvider);
+
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     debugLogDiagnostics: true,
     initialLocation: AppRoutes.home,
-    refreshListenable: _AuthRefreshNotifier(ref),
+    refreshListenable: _AuthAndOnboardingRefreshNotifier(ref),
     routes: [
       // Home/Dashboard route
       GoRoute(
@@ -47,14 +60,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const HomeScreen(),
       ),
 
-      // Placeholder routes - to be implemented in subsequent stories
-      // Onboarding flow (Stories 1.3-1.8)
+      // Onboarding flow (Story 1.3)
       GoRoute(
         path: AppRoutes.onboarding,
         name: 'onboarding',
+        builder: (context, state) => OnboardingFlowScreen(
+          onComplete: () {
+            // Navigate to consent screen after onboarding (Story 1.4)
+            GoRouter.of(context).go(AppRoutes.consent);
+          },
+        ),
+      ),
+
+      // Consent placeholder (Story 1.4)
+      GoRoute(
+        path: AppRoutes.consent,
+        name: 'consent',
         builder: (context, state) => const _PlaceholderScreen(
-          title: 'Onboarding',
-          description: 'Coming in Stories 1.3-1.8',
+          title: 'Biometric Consent',
+          description: 'Coming in Story 1.4',
         ),
       ),
 
@@ -131,7 +155,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ),
 
-    // Route guards - auth redirect logic (Story 1.2)
+    // Route guards - auth and onboarding redirect logic (Story 1.2, 1.3)
     redirect: (context, state) {
       final currentPath = state.uri.path;
 
@@ -170,9 +194,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return AppRoutes.auth;
       }
 
-      // Authenticated user trying to access auth routes -> redirect to home
+      // Authenticated user trying to access auth routes -> redirect based on onboarding
       if (currentPath.startsWith('/auth')) {
-        return AppRoutes.home;
+        // Check onboarding completion (Story 1.3, Task 7.2)
+        final isOnboardingDone = onboardingComplete.valueOrNull ?? false;
+        if (isOnboardingDone) {
+          return AppRoutes.home;
+        }
+        return AppRoutes.onboarding;
+      }
+
+      // Authenticated user - check onboarding completion (Story 1.3, Task 7.2)
+      if (!onboardingComplete.isLoading) {
+        final isOnboardingDone = onboardingComplete.valueOrNull ?? false;
+
+        // Onboarding and consent routes are accessible during onboarding
+        if (currentPath.startsWith('/onboarding') ||
+            currentPath == AppRoutes.consent) {
+          return null;
+        }
+
+        // Not completed onboarding -> redirect to onboarding
+        if (!isOnboardingDone) {
+          return AppRoutes.onboarding;
+        }
       }
 
       // No redirect needed
@@ -181,10 +226,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   );
 });
 
-/// Refresh notifier for GoRouter to react to auth state changes
-class _AuthRefreshNotifier extends ChangeNotifier {
-  _AuthRefreshNotifier(this._ref) {
+/// Refresh notifier for GoRouter to react to auth and onboarding state changes
+class _AuthAndOnboardingRefreshNotifier extends ChangeNotifier {
+  _AuthAndOnboardingRefreshNotifier(this._ref) {
+    // Listen to auth state changes (Story 1.2)
     _ref.listen(authStateProvider, (_, __) {
+      notifyListeners();
+    });
+    // Listen to onboarding completion state changes (Story 1.3)
+    _ref.listen(asyncIsWelcomeFlowCompleteProvider, (_, __) {
       notifyListeners();
     });
   }

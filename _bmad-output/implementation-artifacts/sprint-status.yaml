@@ -44,7 +44,7 @@ development_status:
   epic-1: in-progress
   1-1-project-initialization-with-serverpod: done
   1-2-user-authentication-setup: done
-  1-3-welcome-voice-analysis-explanation: backlog
+  1-3-welcome-voice-analysis-explanation: done
   1-4-biometric-consent-flow: backlog
   1-5-research-contribution-consent: backlog
   1-6-trusted-circle-onboarding-setup: backlog
