@@ -43,7 +43,7 @@ development_status:
   # Epic 1: Foundation & First-Time Experience
   epic-1: in-progress
   1-1-project-initialization-with-serverpod: done
-  1-2-user-authentication-setup: ready-for-dev
+  1-2-user-authentication-setup: done
   1-3-welcome-voice-analysis-explanation: backlog
   1-4-biometric-consent-flow: backlog
   1-5-research-contribution-consent: backlog

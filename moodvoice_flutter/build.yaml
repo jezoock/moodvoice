@@ -20,8 +20,6 @@ targets:
           generate_values_in_copy_with: true
           # Use named parameters for better readability
           named_parameters: true
-          # Generate companion classes for type-safe inserts
-          generate_companions: true
           # Enable new SQLite features
           sqlite:
             version: "3.39"

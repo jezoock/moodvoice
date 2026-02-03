@@ -44,6 +44,11 @@ dependencies:
   # Secure Storage (per architecture.md)
   flutter_secure_storage: ^9.0.0
 
+  # Authentication (Story 1.2)
+  local_auth: ^2.2.0            # Biometric authentication
+  cryptography: ^2.7.0          # PIN hashing (Argon2)
+  uuid: ^4.0.0                  # Generate user IDs
+
   # Path provider for database location
   path_provider: ^2.1.0
   path: ^1.9.0
