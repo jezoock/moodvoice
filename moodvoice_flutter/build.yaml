@@ -1,0 +1,30 @@
+# Build configuration for code generation
+# Configures build_runner for Riverpod and Drift generators
+
+targets:
+  $default:
+    builders:
+      # Riverpod code generation (Riverpod 3)
+      riverpod_generator|riverpod_generator:
+        enabled: true
+        options:
+          # Generate providers in the same file
+          provider_name_prefix: ""
+          provider_family_name_prefix: ""
+
+      # Drift database code generation (Drift 2.18+)
+      drift_dev|drift_dev:
+        enabled: true
+        options:
+          # Generate strongly typed query methods
+          generate_values_in_copy_with: true
+          # Use named parameters for better readability
+          named_parameters: true
+          # Generate companion classes for type-safe inserts
+          generate_companions: true
+          # Enable new SQLite features
+          sqlite:
+            version: "3.39"
+            modules:
+              - json1
+              - fts5
