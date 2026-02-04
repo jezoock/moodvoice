@@ -6,6 +6,11 @@ import 'package:moodvoice_flutter/features/auth/presentation/screens/auth_screen
 import 'package:moodvoice_flutter/features/auth/presentation/screens/biometric_setup_screen.dart';
 import 'package:moodvoice_flutter/features/auth/presentation/screens/pin_setup_screen.dart';
 import 'package:moodvoice_flutter/features/auth/providers/auth_providers.dart';
+import 'package:moodvoice_flutter/features/consent/domain/models/consent_record.dart';
+import 'package:moodvoice_flutter/features/consent/domain/models/processing_preference.dart';
+import 'package:moodvoice_flutter/features/consent/presentation/screens/biometric_consent_screen.dart';
+import 'package:moodvoice_flutter/features/consent/presentation/screens/consent_summary_screen.dart';
+import 'package:moodvoice_flutter/features/consent/providers/consent_providers.dart';
 import 'package:moodvoice_flutter/features/home/presentation/screens/home_screen.dart';
 import 'package:moodvoice_flutter/features/onboarding/presentation/screens/onboarding_flow_screen.dart';
 import 'package:moodvoice_flutter/features/onboarding/providers/onboarding_completion_provider.dart';
@@ -20,8 +25,9 @@ abstract final class AppRoutes {
   static const String onboardingVoiceAnalysis = '/onboarding/voice-analysis';
   static const String onboardingProcessing = '/onboarding/processing';
 
-  // Consent route placeholder (Story 1.4)
+  // Consent routes (Story 1.4)
   static const String consent = '/consent';
+  static const String consentSummary = '/consent/summary';
 
   // Auth routes (Story 1.2)
   static const String auth = '/auth';
@@ -46,6 +52,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   // Watch onboarding completion state (Story 1.3)
   final onboardingComplete = ref.watch(asyncIsWelcomeFlowCompleteProvider);
+
+  // Watch consent state (Story 1.4) - only if sharedPreferencesProvider is initialized
+  // Note: hasValidConsentProvider is synchronous once initialized
+  bool hasConsent;
+  try {
+    hasConsent = ref.watch(hasValidConsentProvider);
+  } on Object {
+    // Provider not yet initialized, assume no consent
+    hasConsent = false;
+  }
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
@@ -72,14 +88,45 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
 
-      // Consent placeholder (Story 1.4)
+      // Consent screen (Story 1.4)
       GoRoute(
         path: AppRoutes.consent,
         name: 'consent',
-        builder: (context, state) => const _PlaceholderScreen(
-          title: 'Biometric Consent',
-          description: 'Coming in Story 1.4',
+        builder: (context, state) => BiometricConsentScreen(
+          onBack: () => GoRouter.of(context).go(AppRoutes.onboarding),
+          onConsentGranted: (ProcessingPreference preference) async {
+            // Save consent using the provider
+            final container = ProviderScope.containerOf(context);
+            final record = await container.read(
+              grantConsentProvider(preference).future,
+            );
+            // Navigate to summary with the consent record
+            if (context.mounted) {
+              GoRouter.of(context).go(
+                AppRoutes.consentSummary,
+                extra: record,
+              );
+            }
+          },
         ),
+      ),
+
+      // Consent summary screen (Story 1.4)
+      GoRoute(
+        path: AppRoutes.consentSummary,
+        name: 'consentSummary',
+        builder: (context, state) {
+          // Get consent record from extra or create a default one
+          final record = state.extra as ConsentRecord? ??
+              ConsentRecord.now(preference: ProcessingPreference.edge);
+          return ConsentSummaryScreen(
+            consentRecord: record,
+            onContinue: () {
+              // Navigate to home after consent summary (Story 1.5/1.6 will come later)
+              GoRouter.of(context).go(AppRoutes.home);
+            },
+          );
+        },
       ),
 
       // Authentication routes (Story 1.2)
@@ -208,15 +255,28 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (!onboardingComplete.isLoading) {
         final isOnboardingDone = onboardingComplete.valueOrNull ?? false;
 
-        // Onboarding and consent routes are accessible during onboarding
-        if (currentPath.startsWith('/onboarding') ||
-            currentPath == AppRoutes.consent) {
+        // Onboarding routes are accessible during onboarding
+        if (currentPath.startsWith('/onboarding')) {
+          return null;
+        }
+
+        // Consent routes are accessible after onboarding
+        if (currentPath.startsWith('/consent')) {
+          // But only if onboarding is done
+          if (!isOnboardingDone) {
+            return AppRoutes.onboarding;
+          }
           return null;
         }
 
         // Not completed onboarding -> redirect to onboarding
         if (!isOnboardingDone) {
           return AppRoutes.onboarding;
+        }
+
+        // Onboarding done but no consent -> redirect to consent (Story 1.4)
+        if (!hasConsent) {
+          return AppRoutes.consent;
         }
       }
 
@@ -226,7 +286,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   );
 });
 
-/// Refresh notifier for GoRouter to react to auth and onboarding state changes
+/// Refresh notifier for GoRouter to react to auth, onboarding, and consent state changes
 class _AuthAndOnboardingRefreshNotifier extends ChangeNotifier {
   _AuthAndOnboardingRefreshNotifier(this._ref) {
     // Listen to auth state changes (Story 1.2)
@@ -237,6 +297,15 @@ class _AuthAndOnboardingRefreshNotifier extends ChangeNotifier {
     _ref.listen(asyncIsWelcomeFlowCompleteProvider, (_, __) {
       notifyListeners();
     });
+    // Listen to consent state changes (Story 1.4)
+    // Note: hasValidConsentProvider requires sharedPreferencesProvider to be initialized
+    try {
+      _ref.listen(hasValidConsentProvider, (_, __) {
+        notifyListeners();
+      });
+    } on Object {
+      // Provider not yet initialized, will be handled later
+    }
   }
 
   final Ref _ref;
@@ -244,13 +313,13 @@ class _AuthAndOnboardingRefreshNotifier extends ChangeNotifier {
 
 /// Placeholder screen for routes not yet implemented
 class _PlaceholderScreen extends StatelessWidget {
-  final String title;
-  final String description;
-
   const _PlaceholderScreen({
     required this.title,
     required this.description,
   });
+
+  final String title;
+  final String description;
 
   @override
   Widget build(BuildContext context) {

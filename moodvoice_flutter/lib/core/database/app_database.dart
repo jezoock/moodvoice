@@ -4,17 +4,20 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:moodvoice_flutter/core/database/tables/user_profiles.dart';
+import 'package:moodvoice_flutter/core/database/daos/consent_dao.dart';
 import 'package:moodvoice_flutter/core/database/daos/user_profile_dao.dart';
+import 'package:moodvoice_flutter/core/database/tables/consent_records.dart';
+import 'package:moodvoice_flutter/core/database/tables/user_profiles.dart';
 
 part 'app_database.g.dart';
 
 /// Main application database using Drift with SQLCipher encryption
 /// Per architecture.md: Drift + SQLCipher for encrypted local storage
 /// AC #4: User profile stored locally with AES-256 encryption (NFR8)
+/// Story 1.4: Consent records for BIPA compliance audit trail
 @DriftDatabase(
-  tables: [UserProfiles],
-  daos: [UserProfileDao],
+  tables: [UserProfiles, ConsentRecords],
+  daos: [UserProfileDao, ConsentDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -58,7 +61,7 @@ LazyDatabase _openConnection() {
         // In production, derive key from secure storage or device keychain
         // This is a placeholder - actual key management will be implemented
         // when we integrate with the encryption key provider
-        database.execute("PRAGMA cipher_compatibility = 4");
+        database.execute('PRAGMA cipher_compatibility = 4');
       },
     );
   });
