@@ -10,6 +10,7 @@ import 'package:moodvoice_flutter/features/consent/domain/models/consent_record.
 import 'package:moodvoice_flutter/features/consent/domain/models/processing_preference.dart';
 import 'package:moodvoice_flutter/features/consent/presentation/screens/biometric_consent_screen.dart';
 import 'package:moodvoice_flutter/features/consent/presentation/screens/consent_summary_screen.dart';
+import 'package:moodvoice_flutter/features/consent/presentation/screens/research_consent_screen.dart';
 import 'package:moodvoice_flutter/features/consent/providers/consent_providers.dart';
 import 'package:moodvoice_flutter/features/home/presentation/screens/home_screen.dart';
 import 'package:moodvoice_flutter/features/onboarding/presentation/screens/onboarding_flow_screen.dart';
@@ -25,9 +26,10 @@ abstract final class AppRoutes {
   static const String onboardingVoiceAnalysis = '/onboarding/voice-analysis';
   static const String onboardingProcessing = '/onboarding/processing';
 
-  // Consent routes (Story 1.4)
+  // Consent routes (Story 1.4, 1.5)
   static const String consent = '/consent';
   static const String consentSummary = '/consent/summary';
+  static const String consentResearch = '/consent/research';
 
   // Auth routes (Story 1.2)
   static const String auth = '/auth';
@@ -56,11 +58,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   // Watch consent state (Story 1.4) - only if sharedPreferencesProvider is initialized
   // Note: hasValidConsentProvider is synchronous once initialized
   bool hasConsent;
+  bool hasResearchConsent;
   try {
     hasConsent = ref.watch(hasValidConsentProvider);
+    hasResearchConsent = ref.watch(hasResearchConsentProvider);
   } on Object {
     // Provider not yet initialized, assume no consent
     hasConsent = false;
+    hasResearchConsent = false;
   }
 
   return GoRouter(
@@ -122,8 +127,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return ConsentSummaryScreen(
             consentRecord: record,
             onContinue: () {
-              // Navigate to home after consent summary (Story 1.5/1.6 will come later)
-              GoRouter.of(context).go(AppRoutes.home);
+              // Navigate to research consent (Story 1.5)
+              GoRouter.of(context).go(AppRoutes.consentResearch);
+            },
+          );
+        },
+      ),
+
+      // Research consent screen (Story 1.5)
+      GoRoute(
+        path: AppRoutes.consentResearch,
+        name: 'consentResearch',
+        builder: (context, state) {
+          return ResearchConsentScreen(
+            onBack: () => GoRouter.of(context).go(AppRoutes.consentSummary),
+            onChoiceMade: ({required bool isOptedIn}) async {
+              // Save research consent using the provider
+              final container = ProviderScope.containerOf(context);
+              await container.read(
+                saveResearchConsentProvider(isOptedIn).future,
+              );
+              // Navigate to home (Story 1.6 will intercept later)
+              if (context.mounted) {
+                GoRouter.of(context).go(AppRoutes.home);
+              }
             },
           );
         },
@@ -278,6 +305,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         if (!hasConsent) {
           return AppRoutes.consent;
         }
+
+        // Biometric consent done but no research consent -> redirect (Story 1.5)
+        if (!hasResearchConsent) {
+          return AppRoutes.consentResearch;
+        }
       }
 
       // No redirect needed
@@ -290,19 +322,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 class _AuthAndOnboardingRefreshNotifier extends ChangeNotifier {
   _AuthAndOnboardingRefreshNotifier(this._ref) {
     // Listen to auth state changes (Story 1.2)
-    _ref.listen(authStateProvider, (_, __) {
-      notifyListeners();
-    });
-    // Listen to onboarding completion state changes (Story 1.3)
-    _ref.listen(asyncIsWelcomeFlowCompleteProvider, (_, __) {
-      notifyListeners();
-    });
-    // Listen to consent state changes (Story 1.4)
-    // Note: hasValidConsentProvider requires sharedPreferencesProvider to be initialized
-    try {
-      _ref.listen(hasValidConsentProvider, (_, __) {
+    _ref
+      ..listen(authStateProvider, (_, __) {
+        notifyListeners();
+      })
+      // Listen to onboarding completion state changes (Story 1.3)
+      ..listen(asyncIsWelcomeFlowCompleteProvider, (_, __) {
         notifyListeners();
       });
+
+    // Listen to consent state changes (Story 1.4, 1.5)
+    // Note: consent providers require sharedPreferencesProvider to be initialized
+    try {
+      _ref
+        ..listen(hasValidConsentProvider, (_, __) {
+          notifyListeners();
+        })
+        // Listen to research consent changes (Story 1.5)
+        ..listen(hasResearchConsentProvider, (_, __) {
+          notifyListeners();
+        });
     } on Object {
       // Provider not yet initialized, will be handled later
     }

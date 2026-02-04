@@ -3,7 +3,10 @@ import 'package:moodvoice_flutter/features/consent/data/consent_repository.dart'
 import 'package:moodvoice_flutter/features/consent/domain/models/consent_record.dart';
 import 'package:moodvoice_flutter/features/consent/domain/models/consent_state.dart';
 import 'package:moodvoice_flutter/features/consent/domain/models/processing_preference.dart';
+import 'package:moodvoice_flutter/features/consent/domain/models/research_consent_record.dart';
+import 'package:moodvoice_flutter/features/consent/domain/models/research_consent_state.dart';
 import 'package:moodvoice_flutter/features/consent/providers/consent_notifier.dart';
+import 'package:moodvoice_flutter/features/consent/providers/research_consent_notifier.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Provider for SharedPreferences instance (Story 1.4, Task 4)
@@ -54,6 +57,51 @@ final grantConsentProvider =
     // Invalidate dependent providers to reflect new state
     ref.invalidate(hasValidConsentProvider);
     ref.invalidate(processingPreferenceProvider);
+    return record;
+  },
+);
+
+// ============================================================
+// Research Consent Providers (Story 1.5, Task 3)
+// Per FR35: Optional anonymized data contribution
+// ============================================================
+
+/// StateNotifierProvider for research consent UI state (Story 1.5)
+/// Manages: opt-in/out choice, submitting state
+final researchConsentStateProvider =
+    StateNotifierProvider<ResearchConsentNotifier, ResearchConsentState>((ref) {
+  return ResearchConsentNotifier();
+});
+
+/// Provider checking if user has made a research consent choice (Story 1.5)
+/// Returns true if user has explicitly chosen to opt in OR opt out
+final hasResearchConsentProvider = Provider<bool>((ref) {
+  final repository = ref.watch(consentRepositoryProvider);
+  return repository.hasResearchConsent();
+});
+
+/// Provider checking if user has opted in to research contribution (Story 1.5)
+/// Returns true only if user explicitly opted in
+/// Defaults to false if no choice made
+final isResearchOptedInProvider = Provider<bool>((ref) {
+  final repository = ref.watch(consentRepositoryProvider);
+  return repository.isResearchOptedIn();
+});
+
+/// Family provider to save research consent choice (Story 1.5)
+/// Saves consent and returns the ResearchConsentRecord
+final saveResearchConsentProvider =
+    FutureProvider.family<ResearchConsentRecord, bool>(
+  (ref, isOptedIn) async {
+    final repository = ref.read(consentRepositoryProvider);
+    final record = isOptedIn
+        ? ResearchConsentRecord.optIn()
+        : ResearchConsentRecord.optOut();
+    await repository.saveResearchConsent(record);
+    // Invalidate dependent providers to reflect new state
+    ref
+      ..invalidate(hasResearchConsentProvider)
+      ..invalidate(isResearchOptedInProvider);
     return record;
   },
 );
