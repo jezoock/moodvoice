@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodvoice_flutter/features/consent/domain/models/research_consent_state.dart';
 import 'package:moodvoice_flutter/features/consent/providers/research_consent_notifier.dart';
 
 void main() {

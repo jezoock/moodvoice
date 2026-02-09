@@ -7,19 +7,19 @@ import 'package:moodvoice_flutter/features/onboarding/domain/models/onboarding_s
 /// AC #5: Shows current progress through onboarding
 /// AC #6: Accessible - announces current step to screen readers
 class OnboardingProgressIndicator extends StatelessWidget {
-  final OnboardingStep currentStep;
-  final Set<OnboardingStep> completedSteps;
-
   const OnboardingProgressIndicator({
     super.key,
     required this.currentStep,
     required this.completedSteps,
   });
+  final OnboardingStep currentStep;
+  final Set<OnboardingStep> completedSteps;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Step ${currentStep.stepNumber} of ${OnboardingStepExtension.totalSteps}',
+      label:
+          'Step ${currentStep.stepNumber} of ${OnboardingStepExtension.totalSteps}',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -54,13 +54,12 @@ class OnboardingProgressIndicator extends StatelessWidget {
 
 /// Individual step indicator dot
 class _StepDot extends StatelessWidget {
-  final bool isCompleted;
-  final bool isCurrent;
-
   const _StepDot({
     required this.isCompleted,
     required this.isCurrent,
   });
+  final bool isCompleted;
+  final bool isCurrent;
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +86,7 @@ class _StepDot extends StatelessWidget {
         shape: BoxShape.circle,
       ),
       child: isCompleted && !isCurrent
-          ? Icon(
+          ? const Icon(
               Icons.check,
               size: 8,
               color: AppColors.textPrimary,

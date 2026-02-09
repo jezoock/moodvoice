@@ -48,5 +48,11 @@
 	<!-- Biometric Authentication (Story 1.2) -->
 	<key>NSFaceIDUsageDescription</key>
 	<string>MoodVoice uses Face ID to securely authenticate you and protect your emotional health data.</string>
+	<!-- Trusted Circle Contact Access (Story 1.6) -->
+	<key>NSContactsUsageDescription</key>
+	<string>MoodVoice can import contacts from your address book to help you quickly add trusted people to your safety network.</string>
+	<!-- Microphone Access for Voice Check-In (Story 1.8) -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>MoodVoice needs microphone access to analyze your voice and understand how you're feeling.</string>
 </dict>
 </plist>

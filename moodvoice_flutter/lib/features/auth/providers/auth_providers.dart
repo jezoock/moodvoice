@@ -37,15 +37,14 @@ final authStateProvider =
 
 /// Authentication state data (different from domain AuthStatus)
 class AuthStateData {
-  final String userId;
-  final AuthMethod authMethod;
-  final bool isAuthenticated;
-
   const AuthStateData({
     required this.userId,
     required this.authMethod,
     required this.isAuthenticated,
   });
+  final String userId;
+  final AuthMethod authMethod;
+  final bool isAuthenticated;
 
   AuthStateData copyWith({
     String? userId,
@@ -129,11 +128,13 @@ class AuthStateNotifier extends AsyncNotifier<AuthStateData?> {
       final sessionService = ref.read(sessionServiceProvider);
       await sessionService.createSession();
 
-      state = AsyncValue.data(AuthStateData(
-        userId: userId,
-        authMethod: AuthMethod.biometric,
-        isAuthenticated: true,
-      ));
+      state = AsyncValue.data(
+        AuthStateData(
+          userId: userId,
+          authMethod: AuthMethod.biometric,
+          isAuthenticated: true,
+        ),
+      );
     } catch (e, st) {
       state = AsyncValue.error(e, st);
       rethrow;
@@ -176,11 +177,13 @@ class AuthStateNotifier extends AsyncNotifier<AuthStateData?> {
       final sessionService = ref.read(sessionServiceProvider);
       await sessionService.createSession();
 
-      state = AsyncValue.data(AuthStateData(
-        userId: userId,
-        authMethod: AuthMethod.pin,
-        isAuthenticated: true,
-      ));
+      state = AsyncValue.data(
+        AuthStateData(
+          userId: userId,
+          authMethod: AuthMethod.pin,
+          isAuthenticated: true,
+        ),
+      );
     } catch (e, st) {
       state = AsyncValue.error(e, st);
       rethrow;

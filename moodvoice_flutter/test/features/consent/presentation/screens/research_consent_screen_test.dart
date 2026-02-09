@@ -69,7 +69,8 @@ void main() {
         await tester.pumpWidget(buildTestWidget());
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('Emotion detection accuracy'), findsOneWidget);
+        expect(
+            find.textContaining('Emotion detection accuracy'), findsOneWidget);
       });
 
       testWidgets('displays usage patterns item', (tester) async {
@@ -219,7 +220,8 @@ void main() {
         await tester.pumpWidget(buildTestWidget());
         await tester.pumpAndSettle();
 
-        final yesButton = find.widgetWithText(ElevatedButton, "Yes, I'll Contribute");
+        final yesButton =
+            find.widgetWithText(ElevatedButton, "Yes, I'll Contribute");
         final noButton = find.widgetWithText(OutlinedButton, 'No Thanks');
 
         final yesSize = tester.getSize(yesButton);
@@ -251,7 +253,7 @@ void main() {
         // Find semantics with header: true
         final semantics = find.byWidgetPredicate((widget) {
           if (widget is Semantics) {
-            return widget.properties.header == true;
+            return widget.properties.header ?? false;
           }
           return false;
         });
@@ -263,7 +265,8 @@ void main() {
         await tester.pumpWidget(buildTestWidget());
         await tester.pumpAndSettle();
 
-        final yesButton = find.widgetWithText(ElevatedButton, "Yes, I'll Contribute");
+        final yesButton =
+            find.widgetWithText(ElevatedButton, "Yes, I'll Contribute");
         final noButton = find.widgetWithText(OutlinedButton, 'No Thanks');
 
         final yesSize = tester.getSize(yesButton);

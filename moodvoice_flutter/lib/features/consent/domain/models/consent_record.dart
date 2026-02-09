@@ -5,19 +5,6 @@ import 'package:moodvoice_flutter/features/consent/domain/models/processing_pref
 /// Per FR33: Explicit consent for voice data processing
 /// Per NFR43: BIPA-compliant consent with timestamp
 class ConsentRecord {
-  /// Current consent version for schema migrations
-  static const int currentVersion = 1;
-
-  /// User's chosen processing preference (edge or cloud)
-  final ProcessingPreference preference;
-
-  /// UTC timestamp when consent was granted
-  /// Per architecture: Store timestamps in UTC, convert to local in presentation
-  final DateTime grantedAt;
-
-  /// Consent schema version for future migrations
-  final int version;
-
   const ConsentRecord({
     required this.preference,
     required this.grantedAt,
@@ -34,6 +21,29 @@ class ConsentRecord {
       version: currentVersion,
     );
   }
+
+  /// Deserialize from JSON map
+  factory ConsentRecord.fromJson(Map<String, dynamic> json) {
+    return ConsentRecord(
+      preference:
+          ProcessingPreferenceExtension.fromJson(json['preference'] as String),
+      grantedAt: DateTime.parse(json['grantedAt'] as String),
+      version: json['version'] as int,
+    );
+  }
+
+  /// Current consent version for schema migrations
+  static const int currentVersion = 1;
+
+  /// User's chosen processing preference (edge or cloud)
+  final ProcessingPreference preference;
+
+  /// UTC timestamp when consent was granted
+  /// Per architecture: Store timestamps in UTC, convert to local in presentation
+  final DateTime grantedAt;
+
+  /// Consent schema version for future migrations
+  final int version;
 
   /// Check if consent is valid (has required fields)
   bool get isValid => true;
@@ -73,15 +83,6 @@ class ConsentRecord {
       'grantedAt': grantedAt.toIso8601String(),
       'version': version,
     };
-  }
-
-  /// Deserialize from JSON map
-  factory ConsentRecord.fromJson(Map<String, dynamic> json) {
-    return ConsentRecord(
-      preference: ProcessingPreferenceExtension.fromJson(json['preference'] as String),
-      grantedAt: DateTime.parse(json['grantedAt'] as String),
-      version: json['version'] as int,
-    );
   }
 
   @override

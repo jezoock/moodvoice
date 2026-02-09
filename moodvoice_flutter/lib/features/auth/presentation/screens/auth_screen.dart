@@ -95,7 +95,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           _startLockoutTimer();
         } else if (e is AuthFailedException) {
           setState(() {
-            _errorMessage = 'Incorrect PIN. ${e.attemptsRemaining} attempts remaining.';
+            _errorMessage =
+                'Incorrect PIN. ${e.attemptsRemaining} attempts remaining.';
           });
         } else {
           setState(() {
@@ -230,14 +231,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       ),
                     ),
                   ),
-
                   if (_errorMessage != null) ...[
                     const SizedBox(height: 24),
                     _buildErrorMessage(),
                   ],
-
                   const SizedBox(height: 32),
-
                   Semantics(
                     button: true,
                     label: 'Authenticate with biometrics',
@@ -251,7 +249,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: Text(
+                      child: const Text(
                         'Try Again',
                         style: AppTypography.labelLarge,
                       ),
@@ -270,7 +268,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   PinInputWidget(
                     onPinComplete: _onPinComplete,
                     errorMessage: _errorMessage,
-                    semanticLabel: 'Enter your 6-digit PIN',
                   ),
               ],
 
@@ -282,7 +279,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   button: true,
                   label: 'Forgot PIN? This will reset your data.',
                   child: TextButton(
-                    onPressed: () => _showForgotPinDialog(),
+                    onPressed: _showForgotPinDialog,
                     style: TextButton.styleFrom(
                       minimumSize: const Size.fromHeight(48),
                     ),
@@ -350,7 +347,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           ),
         ),
         content: Text(
-          'This will delete all your local data and you\'ll need to set up MoodVoice again.',
+          "This will delete all your local data and you'll need to set up MoodVoice again.",
           style: AppTypography.bodyMedium.copyWith(
             color: AppColors.textSecondary,
           ),
@@ -389,12 +386,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
 /// Exception for locked out authentication attempts
 class AuthLockedOutException implements Exception {
-  final int secondsRemaining;
   const AuthLockedOutException(this.secondsRemaining);
+  final int secondsRemaining;
 }
 
 /// Exception for failed authentication with remaining attempts
 class AuthFailedException implements Exception {
-  final int attemptsRemaining;
   const AuthFailedException(this.attemptsRemaining);
+  final int attemptsRemaining;
 }

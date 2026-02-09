@@ -10,6 +10,8 @@ import 'package:moodvoice_flutter/features/auth/domain/models/user_profile.dart'
 /// AC #2: User can alternatively set up a 6-digit PIN
 /// AC #7: Returning user can use their previously configured method
 class PinAuthService {
+  PinAuthService({required SecureStorageService secureStorage})
+      : _secureStorage = secureStorage;
   final SecureStorageService _secureStorage;
 
   /// Argon2id configuration per OWASP recommendations for mobile
@@ -20,9 +22,6 @@ class PinAuthService {
     iterations: 3,
     hashLength: 32,
   );
-
-  PinAuthService({required SecureStorageService secureStorage})
-      : _secureStorage = secureStorage;
 
   /// Set up a new PIN for the user
   /// Hashes the PIN and stores it securely
@@ -167,8 +166,8 @@ class PinSetupInvalidFormat extends PinSetupResult {
 }
 
 class PinSetupError extends PinSetupResult {
-  final String message;
   const PinSetupError(this.message);
+  final String message;
 }
 
 /// Result of PIN verification attempt
@@ -190,8 +189,8 @@ class PinVerifySuccess extends PinVerifyResult {
 }
 
 class PinVerifyIncorrect extends PinVerifyResult {
-  final int attemptsRemaining;
   const PinVerifyIncorrect(this.attemptsRemaining);
+  final int attemptsRemaining;
 }
 
 class PinVerifyInvalidFormat extends PinVerifyResult {
@@ -203,11 +202,11 @@ class PinVerifyNotSetUp extends PinVerifyResult {
 }
 
 class PinVerifyLockedOut extends PinVerifyResult {
-  final int secondsRemaining;
   const PinVerifyLockedOut(this.secondsRemaining);
+  final int secondsRemaining;
 }
 
 class PinVerifyError extends PinVerifyResult {
-  final String message;
   const PinVerifyError(this.message);
+  final String message;
 }

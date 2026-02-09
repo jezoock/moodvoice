@@ -34,7 +34,7 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
 
   String get _subtitle {
     return switch (_step) {
-      _PinSetupStep.create => 'You\'ll use this PIN to unlock MoodVoice',
+      _PinSetupStep.create => "You'll use this PIN to unlock MoodVoice",
       _PinSetupStep.confirm => 'Enter your PIN again to confirm',
     };
   }
@@ -56,7 +56,7 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
   Future<void> _confirmPin(String confirmPin) async {
     if (confirmPin != _firstPin) {
       setState(() {
-        _errorMessage = 'PINs don\'t match. Please try again.';
+        _errorMessage = "PINs don't match. Please try again.";
         _step = _PinSetupStep.create;
         _firstPin = '';
       });
@@ -185,7 +185,7 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.security,
                         color: AppColors.primary,
                         size: 24,

@@ -2,12 +2,14 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:moodvoice_flutter/core/database/daos/check_in_dao.dart';
 import 'package:moodvoice_flutter/core/database/daos/consent_dao.dart';
 import 'package:moodvoice_flutter/core/database/daos/user_profile_dao.dart';
+import 'package:moodvoice_flutter/core/database/tables/check_in_records.dart';
 import 'package:moodvoice_flutter/core/database/tables/consent_records.dart';
 import 'package:moodvoice_flutter/core/database/tables/user_profiles.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 part 'app_database.g.dart';
 
@@ -16,8 +18,8 @@ part 'app_database.g.dart';
 /// AC #4: User profile stored locally with AES-256 encryption (NFR8)
 /// Story 1.4: Consent records for BIPA compliance audit trail
 @DriftDatabase(
-  tables: [UserProfiles, ConsentRecords],
-  daos: [UserProfileDao, ConsentDao],
+  tables: [UserProfiles, ConsentRecords, CheckInRecords],
+  daos: [UserProfileDao, ConsentDao, CheckInDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -26,7 +28,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration {
@@ -35,7 +37,9 @@ class AppDatabase extends _$AppDatabase {
         await m.createAll();
       },
       onUpgrade: (Migrator m, int from, int to) async {
-        // Handle future migrations here
+        if (from < 2) {
+          await m.createTable(checkInRecords);
+        }
       },
       beforeOpen: (details) async {
         // Enable foreign keys

@@ -5,13 +5,6 @@ export 'package:moodvoice_flutter/features/auth/domain/models/auth_method.dart';
 /// Local user profile model
 /// Per NFR8: Stored locally with AES-256 encryption via SQLCipher
 class UserProfile {
-  final String id;
-  final AuthMethod authMethod;
-  final DateTime createdAt;
-  final DateTime? lastAuthAt;
-  final int failedAttempts;
-  final DateTime? lockedUntil;
-
   const UserProfile({
     required this.id,
     required this.authMethod,
@@ -20,6 +13,12 @@ class UserProfile {
     this.failedAttempts = 0,
     this.lockedUntil,
   });
+  final String id;
+  final AuthMethod authMethod;
+  final DateTime createdAt;
+  final DateTime? lastAuthAt;
+  final int failedAttempts;
+  final DateTime? lockedUntil;
 
   /// Check if account is currently locked out
   bool get isLockedOut {

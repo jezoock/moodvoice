@@ -13,7 +13,7 @@ void main() {
       onContinueCalled = false;
       testRecord = ConsentRecord(
         preference: ProcessingPreference.edge,
-        grantedAt: DateTime.utc(2026, 2, 3, 10, 15, 0),
+        grantedAt: DateTime.utc(2026, 2, 3, 10, 15),
       );
     });
 
@@ -51,7 +51,7 @@ void main() {
       testWidgets('displays cloud preference summary', (tester) async {
         final cloudRecord = ConsentRecord(
           preference: ProcessingPreference.cloud,
-          grantedAt: DateTime.utc(2026, 2, 3, 10, 15, 0),
+          grantedAt: DateTime.utc(2026, 2, 3, 10, 15),
         );
         await tester.pumpWidget(buildTestWidget(record: cloudRecord));
         await tester.pumpAndSettle();
@@ -107,7 +107,7 @@ void main() {
       testWidgets('shows cloud description', (tester) async {
         final cloudRecord = ConsentRecord(
           preference: ProcessingPreference.cloud,
-          grantedAt: DateTime.utc(2026, 2, 3, 10, 15, 0),
+          grantedAt: DateTime.utc(2026, 2, 3, 10, 15),
         );
         await tester.pumpWidget(buildTestWidget(record: cloudRecord));
         await tester.pumpAndSettle();

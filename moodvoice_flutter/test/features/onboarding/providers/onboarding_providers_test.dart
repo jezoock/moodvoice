@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:moodvoice_flutter/features/onboarding/domain/models/onboarding_step.dart';
 import 'package:moodvoice_flutter/features/onboarding/domain/models/onboarding_state.dart';
+import 'package:moodvoice_flutter/features/onboarding/domain/models/onboarding_step.dart';
 import 'package:moodvoice_flutter/features/onboarding/providers/onboarding_providers.dart';
 
 void main() {

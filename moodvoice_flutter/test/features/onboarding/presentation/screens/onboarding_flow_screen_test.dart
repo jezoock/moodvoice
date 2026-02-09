@@ -73,9 +73,11 @@ void main() {
 
       testWidgets('calls onComplete after final screen', (tester) async {
         var completeCount = 0;
-        await tester.pumpWidget(buildTestWidget(
-          onComplete: () => completeCount++,
-        ));
+        await tester.pumpWidget(
+          buildTestWidget(
+            onComplete: () => completeCount++,
+          ),
+        );
         await tester.pumpAndSettle();
 
         // Navigate through all screens

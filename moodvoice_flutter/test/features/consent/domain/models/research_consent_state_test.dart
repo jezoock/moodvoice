@@ -103,7 +103,6 @@ void main() {
       test('returns true for opted-out choice', () {
         const state = ResearchConsentState(
           hasChosen: true,
-          isOptedIn: false,
         );
 
         expect(state.canProceed, isTrue);
@@ -112,7 +111,7 @@ void main() {
 
     group('copyWith', () {
       test('copies with new hasChosen', () {
-        const original = ResearchConsentState(hasChosen: false);
+        const original = ResearchConsentState();
 
         final copied = original.copyWith(hasChosen: true);
 
@@ -120,7 +119,7 @@ void main() {
       });
 
       test('copies with new isOptedIn', () {
-        const original = ResearchConsentState(isOptedIn: false);
+        const original = ResearchConsentState();
 
         final copied = original.copyWith(isOptedIn: true);
 
@@ -128,7 +127,7 @@ void main() {
       });
 
       test('copies with new submitting state', () {
-        const original = ResearchConsentState(isSubmitting: false);
+        const original = ResearchConsentState();
 
         final copied = original.copyWith(isSubmitting: true);
 
@@ -147,7 +146,6 @@ void main() {
         const original = ResearchConsentState(
           hasChosen: true,
           isOptedIn: true,
-          isSubmitting: false,
         );
 
         final copied = original.copyWith(isSubmitting: true);
@@ -183,21 +181,21 @@ void main() {
 
       test('different hasChosen makes states unequal', () {
         const state1 = ResearchConsentState(hasChosen: true);
-        const state2 = ResearchConsentState(hasChosen: false);
+        const state2 = ResearchConsentState();
 
         expect(state1, isNot(equals(state2)));
       });
 
       test('different isOptedIn makes states unequal', () {
         const state1 = ResearchConsentState(isOptedIn: true);
-        const state2 = ResearchConsentState(isOptedIn: false);
+        const state2 = ResearchConsentState();
 
         expect(state1, isNot(equals(state2)));
       });
 
       test('different submitting state makes states unequal', () {
         const state1 = ResearchConsentState(isSubmitting: true);
-        const state2 = ResearchConsentState(isSubmitting: false);
+        const state2 = ResearchConsentState();
 
         expect(state1, isNot(equals(state2)));
       });

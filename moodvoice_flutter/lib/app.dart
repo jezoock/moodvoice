@@ -33,7 +33,7 @@ class MoodVoiceApp extends ConsumerWidget {
         final mediaQuery = MediaQuery.of(context);
         final clampedTextScaler = mediaQuery.textScaler.clamp(
           minScaleFactor: 0.8,
-          maxScaleFactor: 2.0,
+          maxScaleFactor: 2,
         );
         return MediaQuery(
           data: mediaQuery.copyWith(textScaler: clampedTextScaler),

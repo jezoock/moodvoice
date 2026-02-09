@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:moodvoice_flutter/features/auth/presentation/screens/auth_method_selection_screen.dart';
+import 'package:moodvoice_flutter/features/check_in/presentation/screens/voice_check_in_screen.dart';
 import 'package:moodvoice_flutter/features/auth/presentation/screens/auth_screen.dart';
 import 'package:moodvoice_flutter/features/auth/presentation/screens/biometric_setup_screen.dart';
 import 'package:moodvoice_flutter/features/auth/presentation/screens/pin_setup_screen.dart';
@@ -12,9 +13,15 @@ import 'package:moodvoice_flutter/features/consent/presentation/screens/biometri
 import 'package:moodvoice_flutter/features/consent/presentation/screens/consent_summary_screen.dart';
 import 'package:moodvoice_flutter/features/consent/presentation/screens/research_consent_screen.dart';
 import 'package:moodvoice_flutter/features/consent/providers/consent_providers.dart';
+import 'package:moodvoice_flutter/features/guided_check_in/presentation/screens/guided_check_in_screen.dart';
+import 'package:moodvoice_flutter/features/guided_check_in/providers/guided_check_in_providers.dart';
 import 'package:moodvoice_flutter/features/home/presentation/screens/home_screen.dart';
 import 'package:moodvoice_flutter/features/onboarding/presentation/screens/onboarding_flow_screen.dart';
 import 'package:moodvoice_flutter/features/onboarding/providers/onboarding_completion_provider.dart';
+import 'package:moodvoice_flutter/features/trusted_circle/presentation/screens/trusted_circle_setup_screen.dart';
+import 'package:moodvoice_flutter/features/trusted_circle/providers/trusted_circle_providers.dart';
+import 'package:moodvoice_flutter/features/wellness_disclaimers/presentation/screens/wellness_disclaimers_screen.dart';
+import 'package:moodvoice_flutter/features/wellness_disclaimers/providers/wellness_disclaimers_providers.dart';
 
 /// Route paths for the app
 abstract final class AppRoutes {
@@ -30,6 +37,15 @@ abstract final class AppRoutes {
   static const String consent = '/consent';
   static const String consentSummary = '/consent/summary';
   static const String consentResearch = '/consent/research';
+
+  // Trusted Circle routes (Story 1.6)
+  static const String trustedCircleSetup = '/trusted-circle/setup';
+
+  // Wellness Disclaimers routes (Story 1.7)
+  static const String wellnessDisclaimers = '/onboarding/disclaimers';
+
+  // Guided First Check-In route (Story 1.8)
+  static const String guidedFirstCheckIn = '/onboarding/first-check-in';
 
   // Auth routes (Story 1.2)
   static const String auth = '/auth';
@@ -59,13 +75,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   // Note: hasValidConsentProvider is synchronous once initialized
   bool hasConsent;
   bool hasResearchConsent;
+  bool hasTrustedCircleSetup;
+  bool hasDisclaimersAcknowledged;
+  bool hasCompletedFirstCheckIn;
   try {
     hasConsent = ref.watch(hasValidConsentProvider);
     hasResearchConsent = ref.watch(hasResearchConsentProvider);
+    hasTrustedCircleSetup = ref.watch(hasTrustedCircleSetupProvider);
+    hasDisclaimersAcknowledged = ref.watch(hasDisclaimersAcknowledgedProvider);
+    hasCompletedFirstCheckIn = ref.watch(hasCompletedFirstCheckInProvider);
   } on Object {
     // Provider not yet initialized, assume no consent
     hasConsent = false;
     hasResearchConsent = false;
+    hasTrustedCircleSetup = false;
+    hasDisclaimersAcknowledged = false;
+    hasCompletedFirstCheckIn = false;
   }
 
   return GoRouter(
@@ -147,10 +172,60 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               await container.read(
                 saveResearchConsentProvider(isOptedIn).future,
               );
-              // Navigate to home (Story 1.6 will intercept later)
+              // Navigate to Trusted Circle setup (Story 1.6)
               if (context.mounted) {
-                GoRouter.of(context).go(AppRoutes.home);
+                GoRouter.of(context).go(AppRoutes.trustedCircleSetup);
               }
+            },
+          );
+        },
+      ),
+
+      // Trusted Circle setup screen (Story 1.6)
+      GoRoute(
+        path: AppRoutes.trustedCircleSetup,
+        name: 'trustedCircleSetup',
+        builder: (context, state) {
+          return TrustedCircleSetupScreen(
+            onBack: () => GoRouter.of(context).go(AppRoutes.consentResearch),
+            onComplete: (contacts) {
+              // Navigate to wellness disclaimers (Story 1.7)
+              GoRouter.of(context).go(AppRoutes.wellnessDisclaimers);
+            },
+            onSkip: () {
+              // Navigate to wellness disclaimers (Story 1.7)
+              GoRouter.of(context).go(AppRoutes.wellnessDisclaimers);
+            },
+          );
+        },
+      ),
+
+      // Wellness Disclaimers screen (Story 1.7)
+      GoRoute(
+        path: AppRoutes.wellnessDisclaimers,
+        name: 'wellnessDisclaimers',
+        builder: (context, state) {
+          return WellnessDisclaimersScreen(
+            onBack: () => GoRouter.of(context).go(AppRoutes.trustedCircleSetup),
+            onContinue: () {
+              // Navigate to guided first check-in (Story 1.8)
+              GoRouter.of(context).go(AppRoutes.guidedFirstCheckIn);
+            },
+          );
+        },
+      ),
+
+      // Guided First Check-In screen (Story 1.8)
+      GoRoute(
+        path: AppRoutes.guidedFirstCheckIn,
+        name: 'guidedFirstCheckIn',
+        builder: (context, state) {
+          return GuidedCheckInScreen(
+            onBack: () =>
+                GoRouter.of(context).go(AppRoutes.wellnessDisclaimers),
+            onComplete: () {
+              // Navigate to home after first check-in
+              GoRouter.of(context).go(AppRoutes.home);
             },
           );
         },
@@ -181,13 +256,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const PinSetupScreen(),
       ),
 
-      // Voice check-in (Epic 2)
+      // Voice check-in (Story 2.1)
       GoRoute(
         path: AppRoutes.checkIn,
         name: 'checkIn',
-        builder: (context, state) => const _PlaceholderScreen(
-          title: 'Voice Check-In',
-          description: 'Coming in Epic 2',
+        builder: (context, state) => VoiceCheckInScreen(
+          onBack: () => GoRouter.of(context).go(AppRoutes.home),
         ),
       ),
 
@@ -287,8 +361,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return null;
         }
 
-        // Consent routes are accessible after onboarding
-        if (currentPath.startsWith('/consent')) {
+        // Consent, trusted circle, and disclaimers routes are accessible after onboarding
+        if (currentPath.startsWith('/consent') ||
+            currentPath.startsWith('/trusted-circle') ||
+            currentPath == AppRoutes.wellnessDisclaimers) {
           // But only if onboarding is done
           if (!isOnboardingDone) {
             return AppRoutes.onboarding;
@@ -309,6 +385,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         // Biometric consent done but no research consent -> redirect (Story 1.5)
         if (!hasResearchConsent) {
           return AppRoutes.consentResearch;
+        }
+
+        // Research consent done but no Trusted Circle setup -> redirect (Story 1.6)
+        if (!hasTrustedCircleSetup) {
+          return AppRoutes.trustedCircleSetup;
+        }
+
+        // Trusted Circle done but no disclaimers acknowledged -> redirect (Story 1.7)
+        if (!hasDisclaimersAcknowledged) {
+          return AppRoutes.wellnessDisclaimers;
+        }
+
+        // Disclaimers done but first check-in not completed -> redirect (Story 1.8)
+        if (!hasCompletedFirstCheckIn) {
+          return AppRoutes.guidedFirstCheckIn;
         }
       }
 
@@ -331,7 +422,7 @@ class _AuthAndOnboardingRefreshNotifier extends ChangeNotifier {
         notifyListeners();
       });
 
-    // Listen to consent state changes (Story 1.4, 1.5)
+    // Listen to consent state changes (Story 1.4, 1.5, 1.6)
     // Note: consent providers require sharedPreferencesProvider to be initialized
     try {
       _ref
@@ -340,6 +431,18 @@ class _AuthAndOnboardingRefreshNotifier extends ChangeNotifier {
         })
         // Listen to research consent changes (Story 1.5)
         ..listen(hasResearchConsentProvider, (_, __) {
+          notifyListeners();
+        })
+        // Listen to Trusted Circle setup changes (Story 1.6)
+        ..listen(hasTrustedCircleSetupProvider, (_, __) {
+          notifyListeners();
+        })
+        // Listen to disclaimers acknowledgment changes (Story 1.7)
+        ..listen(hasDisclaimersAcknowledgedProvider, (_, __) {
+          notifyListeners();
+        })
+        // Listen to first check-in completion changes (Story 1.8)
+        ..listen(hasCompletedFirstCheckInProvider, (_, __) {
           notifyListeners();
         });
     } on Object {

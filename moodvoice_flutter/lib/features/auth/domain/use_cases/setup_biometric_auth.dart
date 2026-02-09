@@ -6,8 +6,8 @@ sealed class SetupBiometricResult {
 }
 
 class SetupBiometricSuccess extends SetupBiometricResult {
-  final UserProfile profile;
   const SetupBiometricSuccess(this.profile);
+  final UserProfile profile;
 }
 
 class SetupBiometricNotAvailable extends SetupBiometricResult {
@@ -23,8 +23,8 @@ class SetupBiometricPasscodeNotSet extends SetupBiometricResult {
 }
 
 class SetupBiometricFailure extends SetupBiometricResult {
-  final String message;
   const SetupBiometricFailure(this.message);
+  final String message;
 }
 
 /// Use case for setting up biometric authentication

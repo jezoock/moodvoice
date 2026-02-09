@@ -22,7 +22,8 @@ void main() {
       testWidgets('displays core message', (tester) async {
         await tester.pumpWidget(buildTestWidget());
         expect(
-          find.text('MoodVoice understands how you feel without requiring you to explain.'),
+          find.text(
+              'MoodVoice understands how you feel without requiring you to explain.'),
           findsOneWidget,
         );
       });
@@ -38,7 +39,8 @@ void main() {
       testWidgets('displays second key differentiator', (tester) async {
         await tester.pumpWidget(buildTestWidget());
         expect(
-          find.text('Get your daily Emotional Readiness Score in under 60 seconds'),
+          find.text(
+              'Get your daily Emotional Readiness Score in under 60 seconds'),
           findsOneWidget,
         );
       });
@@ -60,9 +62,11 @@ void main() {
     group('navigation', () {
       testWidgets('continue button calls onContinue callback', (tester) async {
         var callCount = 0;
-        await tester.pumpWidget(buildTestWidget(
-          onContinue: () => callCount++,
-        ));
+        await tester.pumpWidget(
+          buildTestWidget(
+            onContinue: () => callCount++,
+          ),
+        );
 
         // Find and tap the button
         final buttonFinder = find.byType(ElevatedButton);
@@ -82,8 +86,7 @@ void main() {
         // Find the Semantics widget that wraps the title
         final semanticsFinder = find.byWidgetPredicate(
           (widget) =>
-              widget is Semantics &&
-              widget.properties.header == true,
+              widget is Semantics && (widget.properties.header ?? false),
         );
         expect(semanticsFinder, findsWidgets);
       });
@@ -105,9 +108,14 @@ void main() {
         await tester.pumpWidget(buildTestWidget());
 
         // Verify bullet points are readable as text
-        expect(find.text('Just speak naturally - no prompts, no logging'), findsOneWidget);
-        expect(find.text('Get your daily Emotional Readiness Score in under 60 seconds'), findsOneWidget);
-        expect(find.text('Adaptive support that matches your emotional state'), findsOneWidget);
+        expect(find.text('Just speak naturally - no prompts, no logging'),
+            findsOneWidget);
+        expect(
+            find.text(
+                'Get your daily Emotional Readiness Score in under 60 seconds'),
+            findsOneWidget);
+        expect(find.text('Adaptive support that matches your emotional state'),
+            findsOneWidget);
       });
     });
 

@@ -17,7 +17,8 @@ void main() {
     });
 
     test('cloud is second value', () {
-      expect(ProcessingPreference.values[1], equals(ProcessingPreference.cloud));
+      expect(
+          ProcessingPreference.values[1], equals(ProcessingPreference.cloud));
     });
   });
 
@@ -69,11 +70,13 @@ void main() {
 
     group('benefits', () {
       test('edge has at least 3 benefits', () {
-        expect(ProcessingPreference.edge.benefits.length, greaterThanOrEqualTo(3));
+        expect(
+            ProcessingPreference.edge.benefits.length, greaterThanOrEqualTo(3));
       });
 
       test('cloud has at least 3 benefits', () {
-        expect(ProcessingPreference.cloud.benefits.length, greaterThanOrEqualTo(3));
+        expect(ProcessingPreference.cloud.benefits.length,
+            greaterThanOrEqualTo(3));
       });
 
       test('edge benefits include privacy', () {
@@ -118,14 +121,14 @@ void main() {
       });
 
       test('round-trip edge preserves value', () {
-        final original = ProcessingPreference.edge;
+        const original = ProcessingPreference.edge;
         final json = original.toJson();
         final restored = ProcessingPreferenceExtension.fromJson(json);
         expect(restored, equals(original));
       });
 
       test('round-trip cloud preserves value', () {
-        final original = ProcessingPreference.cloud;
+        const original = ProcessingPreference.cloud;
         final json = original.toJson();
         final restored = ProcessingPreferenceExtension.fromJson(json);
         expect(restored, equals(original));

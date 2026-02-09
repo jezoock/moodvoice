@@ -25,7 +25,8 @@ void main() {
         expect(find.text('How It Works'), findsOneWidget);
       });
 
-      testWidgets('displays section "Your Voice Tells a Story"', (tester) async {
+      testWidgets('displays section "Your Voice Tells a Story"',
+          (tester) async {
         await tester.pumpWidget(buildTestWidget());
         expect(find.text('Your Voice Tells a Story'), findsOneWidget);
       });
@@ -33,7 +34,8 @@ void main() {
       testWidgets('displays voice explanation text', (tester) async {
         await tester.pumpWidget(buildTestWidget());
         expect(
-          find.text('Your voice naturally reveals how you\'re feeling - the tone, pace, and energy behind your words.'),
+          find.text(
+              "Your voice naturally reveals how you're feeling - the tone, pace, and energy behind your words."),
           findsOneWidget,
         );
       });
@@ -73,9 +75,11 @@ void main() {
     group('navigation', () {
       testWidgets('back button calls onBack callback', (tester) async {
         var callCount = 0;
-        await tester.pumpWidget(buildTestWidget(
-          onBack: () => callCount++,
-        ));
+        await tester.pumpWidget(
+          buildTestWidget(
+            onBack: () => callCount++,
+          ),
+        );
 
         final backFinder = find.text('Back');
         await tester.ensureVisible(backFinder);
@@ -88,9 +92,11 @@ void main() {
 
       testWidgets('continue button calls onContinue callback', (tester) async {
         var callCount = 0;
-        await tester.pumpWidget(buildTestWidget(
-          onContinue: () => callCount++,
-        ));
+        await tester.pumpWidget(
+          buildTestWidget(
+            onContinue: () => callCount++,
+          ),
+        );
 
         final continueFinder = find.text('Continue');
         await tester.ensureVisible(continueFinder);
@@ -108,13 +114,13 @@ void main() {
 
         final semanticsFinder = find.byWidgetPredicate(
           (widget) =>
-              widget is Semantics &&
-              widget.properties.header == true,
+              widget is Semantics && (widget.properties.header ?? false),
         );
         expect(semanticsFinder, findsWidgets);
       });
 
-      testWidgets('navigation buttons have minimum touch targets', (tester) async {
+      testWidgets('navigation buttons have minimum touch targets',
+          (tester) async {
         await tester.pumpWidget(buildTestWidget());
 
         // Back button

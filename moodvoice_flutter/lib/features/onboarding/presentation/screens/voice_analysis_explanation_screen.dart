@@ -9,14 +9,13 @@ import 'package:moodvoice_flutter/core/theme/app_typography.dart';
 /// AC #5: User can navigate back and forth between screens
 /// AC #6: Screen reader compatibility (NFR31)
 class VoiceAnalysisExplanationScreen extends ConsumerStatefulWidget {
-  final VoidCallback onBack;
-  final VoidCallback onContinue;
-
   const VoiceAnalysisExplanationScreen({
     super.key,
     required this.onBack,
     required this.onContinue,
   });
+  final VoidCallback onBack;
+  final VoidCallback onContinue;
 
   @override
   ConsumerState<VoiceAnalysisExplanationScreen> createState() =>
@@ -46,10 +45,12 @@ class _VoiceAnalysisExplanationScreenState
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.1),
       end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeOut,
-    ));
+    ).animate(
+      CurvedAnimation(
+        parent: _animationController,
+        curve: Curves.easeOut,
+      ),
+    );
   }
 
   @override
@@ -104,10 +105,10 @@ class _VoiceAnalysisExplanationScreenState
                         const SizedBox(height: 32),
 
                         // Section 1: Your Voice Tells a Story
-                        _SectionCard(
+                        const _SectionCard(
                           title: 'Your Voice Tells a Story',
                           content:
-                              'Your voice naturally reveals how you\'re feeling - the tone, pace, and energy behind your words.',
+                              "Your voice naturally reveals how you're feeling - the tone, pace, and energy behind your words.",
                           secondaryContent:
                               'MoodVoice listens to HOW you speak, not just WHAT you say.',
                         ),
@@ -115,11 +116,11 @@ class _VoiceAnalysisExplanationScreenState
                         const SizedBox(height: 24),
 
                         // Section 2: Just Talk Naturally
-                        _SectionCard(
+                        const _SectionCard(
                           title: 'Just Talk Naturally',
                           content: 'No structured questions. No mood logging.',
                           secondaryContent:
-                              'Talk about your day, your mood, whatever\'s on your mind. 30-60 seconds is all you need.',
+                              "Talk about your day, your mood, whatever's on your mind. 30-60 seconds is all you need.",
                         ),
 
                         const SizedBox(height: 24),
@@ -132,7 +133,6 @@ class _VoiceAnalysisExplanationScreenState
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color: AppColors.primary.withOpacity(0.3),
-                              width: 1,
                             ),
                           ),
                           child: Column(
@@ -140,7 +140,7 @@ class _VoiceAnalysisExplanationScreenState
                             children: [
                               Row(
                                 children: [
-                                  Icon(
+                                  const Icon(
                                     Icons.lightbulb_outline,
                                     color: AppColors.primary,
                                     size: 24,
@@ -211,7 +211,7 @@ class _VoiceAnalysisExplanationScreenState
                             padding: const EdgeInsets.symmetric(horizontal: 32),
                             elevation: 0,
                           ),
-                          child: Text(
+                          child: const Text(
                             'Continue',
                             style: AppTypography.buttonLarge,
                           ),
@@ -231,15 +231,14 @@ class _VoiceAnalysisExplanationScreenState
 
 /// Section card for content grouping
 class _SectionCard extends StatelessWidget {
-  final String title;
-  final String content;
-  final String? secondaryContent;
-
   const _SectionCard({
     required this.title,
     required this.content,
     this.secondaryContent,
   });
+  final String title;
+  final String content;
+  final String? secondaryContent;
 
   @override
   Widget build(BuildContext context) {

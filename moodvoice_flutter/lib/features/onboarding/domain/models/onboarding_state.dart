@@ -3,10 +3,6 @@ import 'package:moodvoice_flutter/features/onboarding/domain/models/onboarding_s
 /// State for the onboarding flow (Story 1.3)
 /// Tracks current step, completed steps, and navigation ability
 class OnboardingProgress {
-  final OnboardingStep currentStep;
-  final Set<OnboardingStep> completedSteps;
-  final bool hasViewedCurrentStep;
-
   const OnboardingProgress({
     required this.currentStep,
     required this.completedSteps,
@@ -19,14 +15,16 @@ class OnboardingProgress {
         completedSteps: {},
         hasViewedCurrentStep: false,
       );
+  final OnboardingStep currentStep;
+  final Set<OnboardingStep> completedSteps;
+  final bool hasViewedCurrentStep;
 
   /// Check if user can proceed from current step
   /// User must view content before proceeding
   bool get canProceed => hasViewedCurrentStep;
 
   /// Check if all onboarding steps are complete
-  bool get isComplete =>
-      completedSteps.length == OnboardingStep.values.length;
+  bool get isComplete => completedSteps.length == OnboardingStep.values.length;
 
   /// Check if user can go back
   bool get canGoBack => !currentStep.isFirst;

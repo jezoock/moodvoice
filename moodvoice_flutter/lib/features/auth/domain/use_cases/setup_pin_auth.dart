@@ -6,8 +6,8 @@ sealed class SetupPinResult {
 }
 
 class SetupPinSuccess extends SetupPinResult {
-  final UserProfile profile;
   const SetupPinSuccess(this.profile);
+  final UserProfile profile;
 }
 
 class SetupPinMismatch extends SetupPinResult {
@@ -19,8 +19,8 @@ class SetupPinTooShort extends SetupPinResult {
 }
 
 class SetupPinFailure extends SetupPinResult {
-  final String message;
   const SetupPinFailure(this.message);
+  final String message;
 }
 
 /// Use case for setting up PIN authentication

@@ -8,28 +8,28 @@ import 'package:moodvoice_flutter/core/theme/app_typography.dart';
 /// Per NFR30: Touch targets minimum 48x48dp (exceeds 44x44pt requirement)
 abstract final class AppTheme {
   // Minimum touch target size per NFR30 (44x44pt) - we use 48dp for better UX
-  static const double minTouchTarget = 48.0;
+  static const double minTouchTarget = 48;
 
   // Border radius values for consistent design
-  static const double radiusSmall = 8.0;
-  static const double radiusMedium = 12.0;
-  static const double radiusLarge = 16.0;
-  static const double radiusXLarge = 24.0;
-  static const double radiusRound = 100.0;
+  static const double radiusSmall = 8;
+  static const double radiusMedium = 12;
+  static const double radiusLarge = 16;
+  static const double radiusXLarge = 24;
+  static const double radiusRound = 100;
 
   // Spacing values
-  static const double spacingXSmall = 4.0;
-  static const double spacingSmall = 8.0;
-  static const double spacingMedium = 16.0;
-  static const double spacingLarge = 24.0;
-  static const double spacingXLarge = 32.0;
-  static const double spacingXXLarge = 48.0;
+  static const double spacingXSmall = 4;
+  static const double spacingSmall = 8;
+  static const double spacingMedium = 16;
+  static const double spacingLarge = 24;
+  static const double spacingXLarge = 32;
+  static const double spacingXXLarge = 48;
 
   // Elevation values for neuromorphic shadows
-  static const double elevationNone = 0.0;
-  static const double elevationLow = 2.0;
-  static const double elevationMedium = 4.0;
-  static const double elevationHigh = 8.0;
+  static const double elevationNone = 0;
+  static const double elevationLow = 2;
+  static const double elevationMedium = 4;
+  static const double elevationHigh = 8;
 
   // Animation durations
   static const Duration animationFast = Duration(milliseconds: 150);
@@ -189,7 +189,8 @@ abstract final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMedium),
-          borderSide: const BorderSide(color: AppColors.borderFocused, width: 2),
+          borderSide:
+              const BorderSide(color: AppColors.borderFocused, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMedium),
@@ -239,13 +240,13 @@ abstract final class AppTheme {
       ),
 
       // Slider
-      sliderTheme: SliderThemeData(
+      sliderTheme: const SliderThemeData(
         activeTrackColor: AppColors.primary,
         inactiveTrackColor: AppColors.surfaceElevated,
         thumbColor: AppColors.primary,
         overlayColor: AppColors.splash,
         trackHeight: 4,
-        thumbShape: const RoundSliderThumbShape(
+        thumbShape: RoundSliderThumbShape(
           enabledThumbRadius: 12,
           elevation: 4,
         ),

@@ -12,12 +12,11 @@ import 'package:moodvoice_flutter/features/onboarding/providers/onboarding_provi
 /// AC #5: User can navigate back and forth between explanation screens
 /// AC #7: After completion, user is taken to biometric consent flow
 class OnboardingFlowScreen extends ConsumerStatefulWidget {
-  final VoidCallback onComplete;
-
   const OnboardingFlowScreen({
     super.key,
     required this.onComplete,
   });
+  final VoidCallback onComplete;
 
   @override
   ConsumerState<OnboardingFlowScreen> createState() =>

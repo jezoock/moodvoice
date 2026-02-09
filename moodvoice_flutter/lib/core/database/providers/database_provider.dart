@@ -8,7 +8,7 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final database = AppDatabase();
 
   // Close the database when the provider is disposed
-  ref.onDispose(() => database.close());
+  ref.onDispose(database.close);
 
   return database;
 });

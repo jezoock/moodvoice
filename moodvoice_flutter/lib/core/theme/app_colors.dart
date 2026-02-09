@@ -53,7 +53,8 @@ abstract final class AppColors {
   static const Color toneClinicalPrimary = Color(0xFF5C6BC0);
   static const Color toneClinicalAccent = Color(0xFF7986CB);
   static const Color toneClinicalBackground = Color(0xFF0E0E0E);
-  static const Color toneClinicalCrisis = Color(0xFFE57373); // Subtle red accent
+  static const Color toneClinicalCrisis =
+      Color(0xFFE57373); // Subtle red accent
 
   // Crisis mode specific colors
   static const Color crisisBanner = Color(0xFF4A0000);
@@ -81,8 +82,6 @@ abstract final class AppColors {
 
   static const LinearGradient readinessGradient = LinearGradient(
     colors: [readinessLow, readinessMedium, readinessHigh],
-    begin: Alignment.centerLeft,
-    end: Alignment.centerRight,
   );
 
   /// Get readiness color based on score (1-10)

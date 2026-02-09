@@ -6,6 +6,15 @@ import 'package:moodvoice_flutter/core/theme/app_colors.dart';
 /// AC #2: User can set up a 6-digit PIN
 /// AC #6: All touch targets are minimum 48x48dp
 class PinInputWidget extends StatefulWidget {
+  const PinInputWidget({
+    super.key,
+    required this.onPinComplete,
+    this.onPinChanged,
+    this.errorMessage,
+    this.obscureText = true,
+    this.semanticLabel = 'Enter your 6-digit PIN',
+  });
+
   /// Callback when PIN is complete (6 digits entered)
   final ValueChanged<String> onPinComplete;
 
@@ -20,15 +29,6 @@ class PinInputWidget extends StatefulWidget {
 
   /// Label for the PIN input (for accessibility)
   final String semanticLabel;
-
-  const PinInputWidget({
-    super.key,
-    required this.onPinComplete,
-    this.onPinChanged,
-    this.errorMessage,
-    this.obscureText = true,
-    this.semanticLabel = 'Enter your 6-digit PIN',
-  });
 
   @override
   State<PinInputWidget> createState() => PinInputWidgetState();
@@ -128,13 +128,9 @@ class PinInputWidgetState extends State<PinInputWidget> {
               height: 16,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isFilled
-                    ? AppColors.primary
-                    : AppColors.surfaceElevated,
+                color: isFilled ? AppColors.primary : AppColors.surfaceElevated,
                 border: Border.all(
-                  color: isFilled
-                      ? AppColors.primary
-                      : AppColors.textSecondary,
+                  color: isFilled ? AppColors.primary : AppColors.textSecondary,
                   width: 2,
                 ),
               ),

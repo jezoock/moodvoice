@@ -17,15 +17,14 @@ class AuthStatusAuthenticating extends AuthStatus {
 
 /// User is authenticated with valid session
 class AuthStatusAuthenticated extends AuthStatus {
-  final String userId;
-  final AuthMethod method;
-  final DateTime sessionExpiry;
-
   const AuthStatusAuthenticated({
     required this.userId,
     required this.method,
     required this.sessionExpiry,
   });
+  final String userId;
+  final AuthMethod method;
+  final DateTime sessionExpiry;
 
   bool get isSessionValid => DateTime.now().isBefore(sessionExpiry);
 
@@ -37,15 +36,14 @@ class AuthStatusAuthenticated extends AuthStatus {
 
 /// Authentication failed with error
 class AuthStatusError extends AuthStatus {
-  final AuthError error;
-  final int? remainingAttempts;
-  final Duration? lockoutDuration;
-
   const AuthStatusError({
     required this.error,
     this.remainingAttempts,
     this.lockoutDuration,
   });
+  final AuthError error;
+  final int? remainingAttempts;
+  final Duration? lockoutDuration;
 }
 
 /// Specific auth error types
@@ -87,7 +85,8 @@ extension AuthErrorExtension on AuthError {
       AuthError.passcodeNotSet =>
         'Please set up a device passcode to use biometrics',
       AuthError.lockedOut => 'Too many failed attempts. Please wait.',
-      AuthError.sessionExpired => 'Your session has expired. Please sign in again.',
+      AuthError.sessionExpired =>
+        'Your session has expired. Please sign in again.',
       AuthError.unknown => 'An error occurred. Please try again.',
     };
   }

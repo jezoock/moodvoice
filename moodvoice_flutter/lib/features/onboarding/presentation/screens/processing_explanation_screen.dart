@@ -8,14 +8,13 @@ import 'package:moodvoice_flutter/core/theme/app_typography.dart';
 /// AC #5: User can navigate back and forth between screens
 /// AC #6: Screen reader compatibility (NFR31)
 class ProcessingExplanationScreen extends ConsumerStatefulWidget {
-  final VoidCallback onBack;
-  final VoidCallback onContinue;
-
   const ProcessingExplanationScreen({
     super.key,
     required this.onBack,
     required this.onContinue,
   });
+  final VoidCallback onBack;
+  final VoidCallback onContinue;
 
   @override
   ConsumerState<ProcessingExplanationScreen> createState() =>
@@ -45,10 +44,12 @@ class _ProcessingExplanationScreenState
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.1),
       end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeOut,
-    ));
+    ).animate(
+      CurvedAnimation(
+        parent: _animationController,
+        curve: Curves.easeOut,
+      ),
+    );
   }
 
   @override
@@ -114,7 +115,7 @@ class _ProcessingExplanationScreenState
                         const SizedBox(height: 32),
 
                         // Comparison cards
-                        Row(
+                        const Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             // On-Device option
@@ -130,7 +131,7 @@ class _ProcessingExplanationScreenState
                                 trustSignal: 'Zero data transmission',
                               ),
                             ),
-                            const SizedBox(width: 16),
+                            SizedBox(width: 16),
                             // Cloud option
                             Expanded(
                               child: _ProcessingOptionCard(
@@ -158,7 +159,7 @@ class _ProcessingExplanationScreenState
                           ),
                           child: Row(
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.arrow_forward,
                                 color: AppColors.primary,
                                 size: 24,
@@ -167,7 +168,7 @@ class _ProcessingExplanationScreenState
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  'You\'ll choose your preference on the next screen.',
+                                  "You'll choose your preference on the next screen.",
                                   style: AppTypography.bodyMedium.copyWith(
                                     color: AppColors.textSecondary,
                                   ),
@@ -221,7 +222,7 @@ class _ProcessingExplanationScreenState
                             padding: const EdgeInsets.symmetric(horizontal: 32),
                             elevation: 0,
                           ),
-                          child: Text(
+                          child: const Text(
                             'Continue',
                             style: AppTypography.buttonLarge,
                           ),
@@ -241,17 +242,16 @@ class _ProcessingExplanationScreenState
 
 /// Processing option comparison card
 class _ProcessingOptionCard extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final List<String> features;
-  final String trustSignal;
-
   const _ProcessingOptionCard({
     required this.title,
     required this.icon,
     required this.features,
     required this.trustSignal,
   });
+  final String title;
+  final IconData icon;
+  final List<String> features;
+  final String trustSignal;
 
   @override
   Widget build(BuildContext context) {
@@ -304,32 +304,34 @@ class _ProcessingOptionCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           // Features list
-          ...features.map((feature) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      margin: const EdgeInsets.only(top: 6),
-                      decoration: BoxDecoration(
+          ...features.map(
+            (feature) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    margin: const EdgeInsets.only(top: 6),
+                    decoration: const BoxDecoration(
+                      color: AppColors.textSecondary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      feature,
+                      style: AppTypography.bodySmall.copyWith(
                         color: AppColors.textSecondary,
-                        shape: BoxShape.circle,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        feature,
-                        style: AppTypography.bodySmall.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              )),
+                  ),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 8),
           // Trust signal
           Container(

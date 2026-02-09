@@ -3,11 +3,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Repository for persisting onboarding progress (Story 1.3)
 /// Uses SharedPreferences for simple flag storage
 class OnboardingRepository {
+  OnboardingRepository(this._prefs);
   static const String _welcomeFlowCompleteKey = 'onboarding_welcome_complete';
 
   final SharedPreferences _prefs;
-
-  OnboardingRepository(this._prefs);
 
   /// Check if the welcome flow (Story 1.3) is complete
   bool get isWelcomeFlowComplete {

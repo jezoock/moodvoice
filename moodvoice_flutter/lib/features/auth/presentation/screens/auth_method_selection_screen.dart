@@ -54,7 +54,8 @@ class AuthMethodSelectionScreen extends ConsumerWidget {
                 icon: Icons.fingerprint,
                 title: 'Use Biometrics',
                 description: 'Face ID, Touch ID, or fingerprint',
-                semanticLabel: 'Use biometric authentication like Face ID, Touch ID, or fingerprint',
+                semanticLabel:
+                    'Use biometric authentication like Face ID, Touch ID, or fingerprint',
                 onTap: () => context.go('/auth/setup/biometric'),
               ),
 
@@ -82,7 +83,7 @@ class AuthMethodSelectionScreen extends ConsumerWidget {
                   ),
                   child: Row(
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.lock_outline,
                         color: AppColors.primary,
                         size: 24,
@@ -113,12 +114,6 @@ class AuthMethodSelectionScreen extends ConsumerWidget {
 
 /// Neuromorphic card for auth method selection
 class _AuthMethodCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String description;
-  final String semanticLabel;
-  final VoidCallback onTap;
-
   const _AuthMethodCard({
     required this.icon,
     required this.title,
@@ -126,6 +121,11 @@ class _AuthMethodCard extends StatelessWidget {
     required this.semanticLabel,
     required this.onTap,
   });
+  final IconData icon;
+  final String title;
+  final String description;
+  final String semanticLabel;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -195,7 +195,7 @@ class _AuthMethodCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(
+                const Icon(
                   Icons.chevron_right,
                   color: AppColors.textSecondary,
                   size: 24,

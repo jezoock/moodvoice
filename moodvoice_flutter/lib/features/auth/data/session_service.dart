@@ -5,6 +5,11 @@ import 'package:uuid/uuid.dart';
 /// AC #3: Authentication tokens are short-lived (max 1 hour)
 /// NFR12: Short-lived tokens (max 1 hour)
 class SessionService {
+  SessionService({
+    required SecureStorageService secureStorage,
+    Uuid? uuid,
+  })  : _secureStorage = secureStorage,
+        _uuid = uuid ?? const Uuid();
   final SecureStorageService _secureStorage;
   final Uuid _uuid;
 
@@ -13,12 +18,6 @@ class SessionService {
 
   /// Refresh threshold - refresh if less than this many minutes remaining
   static const int refreshThresholdMinutes = 5;
-
-  SessionService({
-    required SecureStorageService secureStorage,
-    Uuid? uuid,
-  })  : _secureStorage = secureStorage,
-        _uuid = uuid ?? const Uuid();
 
   /// Create a new session token after successful authentication
   /// Returns the session token for internal use
@@ -42,7 +41,8 @@ class SessionService {
 
   /// Check if there is a valid (non-expired) session
   Future<SessionStatus> getSessionStatus() async {
-    final token = await _secureStorage.read(key: SecureStorageKeys.sessionToken);
+    final token =
+        await _secureStorage.read(key: SecureStorageKeys.sessionToken);
     final expiryStr =
         await _secureStorage.read(key: SecureStorageKeys.sessionExpiry);
 
@@ -87,7 +87,8 @@ class SessionService {
 
   /// Force extend the current session (if one exists)
   Future<bool> _extendSession() async {
-    final token = await _secureStorage.read(key: SecureStorageKeys.sessionToken);
+    final token =
+        await _secureStorage.read(key: SecureStorageKeys.sessionToken);
     if (token == null) return false;
 
     final newExpiry = DateTime.now().add(
@@ -110,7 +111,8 @@ class SessionService {
 
   /// Check if a session exists (regardless of validity)
   Future<bool> hasSession() async {
-    final token = await _secureStorage.read(key: SecureStorageKeys.sessionToken);
+    final token =
+        await _secureStorage.read(key: SecureStorageKeys.sessionToken);
     return token != null;
   }
 
@@ -152,13 +154,13 @@ sealed class SessionStatus {
 }
 
 class SessionStatusValid extends SessionStatus {
-  final int minutesRemaining;
   const SessionStatusValid(this.minutesRemaining);
+  final int minutesRemaining;
 }
 
 class SessionStatusNearExpiry extends SessionStatus {
-  final int minutesRemaining;
   const SessionStatusNearExpiry(this.minutesRemaining);
+  final int minutesRemaining;
 }
 
 class SessionStatusExpired extends SessionStatus {

@@ -48,7 +48,7 @@ void main() {
       await tester.pumpWidget(createTestWidget());
 
       // Check all digits are present
-      for (int i = 0; i <= 9; i++) {
+      for (var i = 0; i <= 9; i++) {
         expect(find.text('$i'), findsOneWidget);
       }
     });
@@ -136,9 +136,11 @@ void main() {
     });
 
     testWidgets('should display error message when provided', (tester) async {
-      await tester.pumpWidget(createTestWidget(
-        errorMessage: 'Incorrect PIN. 3 attempts remaining.',
-      ));
+      await tester.pumpWidget(
+        createTestWidget(
+          errorMessage: 'Incorrect PIN. 3 attempts remaining.',
+        ),
+      );
 
       expect(find.text('Incorrect PIN. 3 attempts remaining.'), findsOneWidget);
     });
@@ -185,23 +187,28 @@ void main() {
         return width >= 48;
       });
 
-      expect(hasLargeEnoughTarget, isTrue,
-          reason: 'Touch targets should be at least 48x48dp');
+      expect(
+        hasLargeEnoughTarget,
+        isTrue,
+        reason: 'Touch targets should be at least 48x48dp',
+      );
     });
 
     testWidgets('should reset PIN input via GlobalKey', (tester) async {
       final key = GlobalKey<PinInputWidgetState>();
 
-      await tester.pumpWidget(MaterialApp(
-        theme: ThemeData.dark(),
-        home: Scaffold(
-          body: PinInputWidget(
-            key: key,
-            onPinComplete: (pin) => completedPin = pin,
-            onPinChanged: (pin) => changedPin = pin,
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: Scaffold(
+            body: PinInputWidget(
+              key: key,
+              onPinComplete: (pin) => completedPin = pin,
+              onPinChanged: (pin) => changedPin = pin,
+            ),
           ),
         ),
-      ));
+      );
 
       // Enter some digits
       await tester.tap(find.text('1'));

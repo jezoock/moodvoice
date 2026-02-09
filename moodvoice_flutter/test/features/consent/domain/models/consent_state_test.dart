@@ -216,7 +216,7 @@ void main() {
       });
 
       test('copies with new checkbox state', () {
-        const original = ConsentState(isCheckboxChecked: false);
+        const original = ConsentState();
 
         final copied = original.copyWith(isCheckboxChecked: true);
 
@@ -224,7 +224,7 @@ void main() {
       });
 
       test('copies with new submitting state', () {
-        const original = ConsentState(isSubmitting: false);
+        const original = ConsentState();
 
         final copied = original.copyWith(isSubmitting: true);
 
@@ -243,8 +243,6 @@ void main() {
         const original = ConsentState(
           selectedPreference: ProcessingPreference.edge,
           isCheckboxChecked: true,
-          isSubmitting: false,
-          error: null,
         );
 
         final copied = original.copyWith(isSubmitting: true);
@@ -301,7 +299,7 @@ void main() {
 
       test('different checkbox state makes states unequal', () {
         const state1 = ConsentState(isCheckboxChecked: true);
-        const state2 = ConsentState(isCheckboxChecked: false);
+        const state2 = ConsentState();
 
         expect(state1, isNot(equals(state2)));
       });

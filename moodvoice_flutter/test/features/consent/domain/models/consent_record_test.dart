@@ -58,13 +58,20 @@ void main() {
         final record = ConsentRecord.now(preference: ProcessingPreference.edge);
         final after = DateTime.now().toUtc();
 
-        expect(record.grantedAt.isAfter(before) || record.grantedAt.isAtSameMomentAs(before), isTrue);
-        expect(record.grantedAt.isBefore(after) || record.grantedAt.isAtSameMomentAs(after), isTrue);
+        expect(
+            record.grantedAt.isAfter(before) ||
+                record.grantedAt.isAtSameMomentAs(before),
+            isTrue);
+        expect(
+            record.grantedAt.isBefore(after) ||
+                record.grantedAt.isAtSameMomentAs(after),
+            isTrue);
         expect(record.grantedAt.isUtc, isTrue);
       });
 
       test('uses current version', () {
-        final record = ConsentRecord.now(preference: ProcessingPreference.cloud);
+        final record =
+            ConsentRecord.now(preference: ProcessingPreference.cloud);
         expect(record.version, equals(ConsentRecord.currentVersion));
       });
     });
@@ -138,7 +145,7 @@ void main() {
       test('formats timestamp for display', () {
         final record = ConsentRecord(
           preference: ProcessingPreference.edge,
-          grantedAt: DateTime.utc(2026, 2, 3, 10, 15, 0),
+          grantedAt: DateTime.utc(2026, 2, 3, 10, 15),
         );
 
         final formatted = record.formattedGrantedAt;
@@ -155,7 +162,8 @@ void main() {
           grantedAt: testTimestamp,
         );
 
-        final copied = original.copyWith(preference: ProcessingPreference.cloud);
+        final copied =
+            original.copyWith(preference: ProcessingPreference.cloud);
 
         expect(copied.preference, equals(ProcessingPreference.cloud));
         expect(copied.grantedAt, equals(testTimestamp));
@@ -179,7 +187,6 @@ void main() {
         final original = ConsentRecord(
           preference: ProcessingPreference.edge,
           grantedAt: testTimestamp,
-          version: 1,
         );
 
         final copied = original.copyWith(version: 2);
@@ -232,7 +239,6 @@ void main() {
         final record1 = ConsentRecord(
           preference: ProcessingPreference.edge,
           grantedAt: testTimestamp,
-          version: 1,
         );
         final record2 = ConsentRecord(
           preference: ProcessingPreference.edge,
@@ -284,7 +290,6 @@ void main() {
         final record = ConsentRecord(
           preference: ProcessingPreference.edge,
           grantedAt: testTimestamp,
-          version: 1,
         );
 
         final json = record.toJson();

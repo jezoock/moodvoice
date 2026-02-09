@@ -137,7 +137,7 @@ void main() {
       test('formats timestamp for display', () {
         final record = ResearchConsentRecord(
           isOptedIn: true,
-          grantedAt: DateTime.utc(2026, 2, 3, 10, 15, 0),
+          grantedAt: DateTime.utc(2026, 2, 3, 10, 15),
         );
 
         final formatted = record.formattedGrantedAt;
@@ -178,7 +178,6 @@ void main() {
         final original = ResearchConsentRecord(
           isOptedIn: true,
           grantedAt: testTimestamp,
-          version: 1,
         );
 
         final copied = original.copyWith(version: 2);
@@ -190,7 +189,6 @@ void main() {
         final original = ResearchConsentRecord(
           isOptedIn: true,
           grantedAt: testTimestamp,
-          version: 1,
         );
 
         final copied = original.copyWith();
@@ -245,7 +243,6 @@ void main() {
         final record1 = ResearchConsentRecord(
           isOptedIn: true,
           grantedAt: testTimestamp,
-          version: 1,
         );
         final record2 = ResearchConsentRecord(
           isOptedIn: true,
@@ -297,7 +294,6 @@ void main() {
         final record = ResearchConsentRecord(
           isOptedIn: true,
           grantedAt: testTimestamp,
-          version: 1,
         );
 
         final json = record.toJson();
@@ -338,7 +334,6 @@ void main() {
         final original = ResearchConsentRecord(
           isOptedIn: false,
           grantedAt: testTimestamp,
-          version: 1,
         );
 
         final json = original.toJson();

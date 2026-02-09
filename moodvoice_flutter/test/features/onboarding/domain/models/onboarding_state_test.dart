@@ -42,7 +42,7 @@ void main() {
       });
 
       test('returns true when all steps completed', () {
-        final progress = OnboardingProgress(
+        const progress = OnboardingProgress(
           currentStep: OnboardingStep.processingExplanation,
           completedSteps: {
             OnboardingStep.welcome,
@@ -121,16 +121,19 @@ void main() {
     group('copyWith', () {
       test('creates copy with modified currentStep', () {
         final original = OnboardingProgress.initial();
-        final copy = original.copyWith(currentStep: OnboardingStep.voiceExplanation);
+        final copy =
+            original.copyWith(currentStep: OnboardingStep.voiceExplanation);
 
         expect(copy.currentStep, equals(OnboardingStep.voiceExplanation));
         expect(copy.completedSteps, equals(original.completedSteps));
-        expect(copy.hasViewedCurrentStep, equals(original.hasViewedCurrentStep));
+        expect(
+            copy.hasViewedCurrentStep, equals(original.hasViewedCurrentStep));
       });
 
       test('creates copy with modified completedSteps', () {
         final original = OnboardingProgress.initial();
-        final copy = original.copyWith(completedSteps: {OnboardingStep.welcome});
+        final copy =
+            original.copyWith(completedSteps: {OnboardingStep.welcome});
 
         expect(copy.currentStep, equals(original.currentStep));
         expect(copy.completedSteps, equals({OnboardingStep.welcome}));

@@ -4,10 +4,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// Per NFR8: AES-256 encryption at rest
 /// Per AC #4: User profile stored locally with encryption
 class SecureStorageService {
-  final FlutterSecureStorage _storage;
-
   SecureStorageService({FlutterSecureStorage? storage})
       : _storage = storage ?? _createStorage();
+  final FlutterSecureStorage _storage;
 
   /// Create platform-specific secure storage options
   static FlutterSecureStorage _createStorage() {

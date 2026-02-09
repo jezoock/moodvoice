@@ -3,6 +3,16 @@ import 'package:moodvoice_flutter/features/consent/domain/models/processing_pref
 /// UI state for the consent flow (Story 1.4)
 /// Tracks user selection, checkbox state, and submission status
 class ConsentState {
+  const ConsentState({
+    this.selectedPreference,
+    this.isCheckboxChecked = false,
+    this.isSubmitting = false,
+    this.error,
+  });
+
+  /// Create initial empty state
+  factory ConsentState.initial() => const ConsentState();
+
   /// Currently selected processing preference, or null if none selected
   final ProcessingPreference? selectedPreference;
 
@@ -14,16 +24,6 @@ class ConsentState {
 
   /// Error message if submission failed, or null
   final String? error;
-
-  const ConsentState({
-    this.selectedPreference,
-    this.isCheckboxChecked = false,
-    this.isSubmitting = false,
-    this.error,
-  });
-
-  /// Create initial empty state
-  factory ConsentState.initial() => const ConsentState();
 
   /// Check if user can proceed (submit consent)
   /// Per AC #6: User cannot proceed without making explicit choice
@@ -53,8 +53,9 @@ class ConsentState {
     bool clearError = false,
   }) {
     return ConsentState(
-      selectedPreference:
-          clearPreference ? null : (selectedPreference ?? this.selectedPreference),
+      selectedPreference: clearPreference
+          ? null
+          : (selectedPreference ?? this.selectedPreference),
       isCheckboxChecked: isCheckboxChecked ?? this.isCheckboxChecked,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       error: clearError ? null : (error ?? this.error),

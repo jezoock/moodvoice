@@ -7,25 +7,23 @@ sealed class AuthenticateResult {
 }
 
 class AuthenticateSuccess extends AuthenticateResult {
-  final String sessionToken;
-  final DateTime expiry;
-
   const AuthenticateSuccess({
     required this.sessionToken,
     required this.expiry,
   });
+  final String sessionToken;
+  final DateTime expiry;
 }
 
 class AuthenticateFailure extends AuthenticateResult {
-  final AuthError error;
-  final int? remainingAttempts;
-  final Duration? lockoutDuration;
-
   const AuthenticateFailure({
     required this.error,
     this.remainingAttempts,
     this.lockoutDuration,
   });
+  final AuthError error;
+  final int? remainingAttempts;
+  final Duration? lockoutDuration;
 }
 
 /// Use case for authenticating the user

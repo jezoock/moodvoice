@@ -64,7 +64,7 @@ void main() {
       testWidgets('displays next step note', (tester) async {
         await tester.pumpWidget(buildTestWidget());
         expect(
-          find.text('You\'ll choose your preference on the next screen.'),
+          find.text("You'll choose your preference on the next screen."),
           findsOneWidget,
         );
       });
@@ -83,9 +83,11 @@ void main() {
     group('navigation', () {
       testWidgets('back button calls onBack callback', (tester) async {
         var callCount = 0;
-        await tester.pumpWidget(buildTestWidget(
-          onBack: () => callCount++,
-        ));
+        await tester.pumpWidget(
+          buildTestWidget(
+            onBack: () => callCount++,
+          ),
+        );
 
         final backFinder = find.text('Back');
         await tester.ensureVisible(backFinder);
@@ -98,9 +100,11 @@ void main() {
 
       testWidgets('continue button calls onContinue callback', (tester) async {
         var callCount = 0;
-        await tester.pumpWidget(buildTestWidget(
-          onContinue: () => callCount++,
-        ));
+        await tester.pumpWidget(
+          buildTestWidget(
+            onContinue: () => callCount++,
+          ),
+        );
 
         final continueFinder = find.text('Continue');
         await tester.ensureVisible(continueFinder);
@@ -118,13 +122,13 @@ void main() {
 
         final semanticsFinder = find.byWidgetPredicate(
           (widget) =>
-              widget is Semantics &&
-              widget.properties.header == true,
+              widget is Semantics && (widget.properties.header ?? false),
         );
         expect(semanticsFinder, findsWidgets);
       });
 
-      testWidgets('navigation buttons have minimum touch targets', (tester) async {
+      testWidgets('navigation buttons have minimum touch targets',
+          (tester) async {
         await tester.pumpWidget(buildTestWidget());
 
         // Back button

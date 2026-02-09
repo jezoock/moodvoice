@@ -8,12 +8,11 @@ import 'package:moodvoice_flutter/core/theme/app_typography.dart';
 /// AC #3: User understands speaking naturally is all that's required
 /// AC #6: Screen reader compatibility (NFR31)
 class WelcomeScreen extends ConsumerStatefulWidget {
-  final VoidCallback onContinue;
-
   const WelcomeScreen({
     super.key,
     required this.onContinue,
   });
+  final VoidCallback onContinue;
 
   @override
   ConsumerState<WelcomeScreen> createState() => _WelcomeScreenState();
@@ -41,10 +40,12 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.1),
       end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeOut,
-    ));
+    ).animate(
+      CurvedAnimation(
+        parent: _animationController,
+        curve: Curves.easeOut,
+      ),
+    );
   }
 
   @override
@@ -88,7 +89,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                       color: AppColors.surfaceElevated,
                       borderRadius: BorderRadius.circular(24),
                     ),
-                    child: Center(
+                    child: const Center(
                       child: Icon(
                         Icons.waving_hand_outlined,
                         size: 64,
@@ -126,15 +127,16 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                   const SizedBox(height: 32),
 
                   // Key differentiators
-                  _BulletPoint(
+                  const _BulletPoint(
                     text: 'Just speak naturally - no prompts, no logging',
                   ),
                   const SizedBox(height: 12),
-                  _BulletPoint(
-                    text: 'Get your daily Emotional Readiness Score in under 60 seconds',
+                  const _BulletPoint(
+                    text:
+                        'Get your daily Emotional Readiness Score in under 60 seconds',
                   ),
                   const SizedBox(height: 12),
-                  _BulletPoint(
+                  const _BulletPoint(
                     text: 'Adaptive support that matches your emotional state',
                   ),
 
@@ -153,7 +155,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                         ),
                         elevation: 0,
                       ),
-                      child: Text(
+                      child: const Text(
                         'Continue',
                         style: AppTypography.buttonLarge,
                       ),
@@ -173,9 +175,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
 
 /// Bullet point with icon and text
 class _BulletPoint extends StatelessWidget {
-  final String text;
-
   const _BulletPoint({required this.text});
+  final String text;
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +187,7 @@ class _BulletPoint extends StatelessWidget {
           width: 8,
           height: 8,
           margin: const EdgeInsets.only(top: 6),
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             color: AppColors.primary,
             shape: BoxShape.circle,
           ),

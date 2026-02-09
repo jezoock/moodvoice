@@ -203,9 +203,8 @@ void main() {
 
 /// Mock implementation of SecureStorageService for testing
 class _MockSecureStorageService extends SecureStorageService {
-  final Map<String, String> _data;
-
   _MockSecureStorageService(this._data) : super();
+  final Map<String, String> _data;
 
   @override
   Future<void> write({required String key, required String value}) async {

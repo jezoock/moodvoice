@@ -3,6 +3,10 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <!-- For devices running Android 9.0 (API 28) and below -->
     <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
+    <!-- Trusted Circle Contact Access (Story 1.6) -->
+    <uses-permission android:name="android.permission.READ_CONTACTS"/>
+    <!-- Microphone Access for Voice Check-In (Story 1.8) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 
     <application
         android:label="moodvoice_flutter"

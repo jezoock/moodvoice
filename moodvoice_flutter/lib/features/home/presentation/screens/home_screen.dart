@@ -123,7 +123,7 @@ class _QuickActionsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        const Text(
           'Quick Actions',
           style: AppTypography.titleMedium,
         ),
@@ -154,15 +154,14 @@ class _QuickActionsSection extends StatelessWidget {
 
 /// Action button with neuromorphic style
 class _ActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-
   const _ActionButton({
     required this.icon,
     required this.label,
     required this.onPressed,
   });
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -208,7 +207,7 @@ class _RecentCheckInsCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
+              const Text(
                 'Recent Check-Ins',
                 style: AppTypography.titleMedium,
               ),
@@ -227,7 +226,7 @@ class _RecentCheckInsCard extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.inbox_outlined,
                     size: 48,
                     color: AppColors.textTertiary,
@@ -240,7 +239,7 @@ class _RecentCheckInsCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppTheme.spacingSmall),
-                  Text(
+                  const Text(
                     'Start your first check-in to see your history',
                     style: AppTypography.bodySmall,
                     textAlign: TextAlign.center,

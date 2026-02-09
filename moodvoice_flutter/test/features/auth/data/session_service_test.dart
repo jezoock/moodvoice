@@ -88,7 +88,8 @@ void main() {
         expect(status, isA<SessionStatusNearExpiry>());
         expect(status.isValid, isTrue);
         expect(status.requiresReauth, isFalse);
-        expect((status as SessionStatusNearExpiry).minutesRemaining, lessThanOrEqualTo(3));
+        expect((status as SessionStatusNearExpiry).minutesRemaining,
+            lessThanOrEqualTo(3));
       });
 
       test('should return expired for expired session', () async {
@@ -243,9 +244,8 @@ void main() {
 
 /// Mock implementation of SecureStorageService for testing
 class _MockSecureStorageService extends SecureStorageService {
-  final Map<String, String> _data;
-
   _MockSecureStorageService(this._data) : super();
+  final Map<String, String> _data;
 
   @override
   Future<void> write({required String key, required String value}) async {

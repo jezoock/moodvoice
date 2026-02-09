@@ -29,7 +29,7 @@ class StandardToneTheme {
   }
 
   /// Standard tone visual intensity - full vibrancy
-  static const double visualIntensity = 1.0;
+  static const double visualIntensity = 1;
 
   /// Animation curve for standard tone - smooth and natural
   static const Curve animationCurve = Curves.easeInOut;

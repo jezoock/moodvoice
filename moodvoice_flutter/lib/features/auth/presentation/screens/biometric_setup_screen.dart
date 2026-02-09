@@ -125,7 +125,7 @@ class _BiometricSetupScreenState extends ConsumerState<BiometricSetupScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Spacer(flex: 1),
+              const Spacer(),
 
               // Biometric icon
               Center(
@@ -213,7 +213,8 @@ class _BiometricSetupScreenState extends ConsumerState<BiometricSetupScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: AppColors.textPrimary,
-                    minimumSize: const Size.fromHeight(56), // AC #6: 48dp minimum
+                    minimumSize:
+                        const Size.fromHeight(56), // AC #6: 48dp minimum
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -243,7 +244,8 @@ class _BiometricSetupScreenState extends ConsumerState<BiometricSetupScreen> {
                 child: TextButton(
                   onPressed: () => context.go('/auth/setup/pin'),
                   style: TextButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48), // AC #6: 48dp minimum
+                    minimumSize:
+                        const Size.fromHeight(48), // AC #6: 48dp minimum
                   ),
                   child: Text(
                     'Use PIN instead',

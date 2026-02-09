@@ -7,10 +7,9 @@ import 'package:moodvoice_flutter/features/auth/domain/use_cases/setup_biometric
 /// AC #1: User can configure biometric authentication (Face ID/Touch ID/fingerprint)
 /// AC #7: Returning user can use their previously configured method
 class BiometricAuthService {
-  final local_auth.LocalAuthentication _localAuth;
-
   BiometricAuthService({local_auth.LocalAuthentication? localAuth})
       : _localAuth = localAuth ?? local_auth.LocalAuthentication();
+  final local_auth.LocalAuthentication _localAuth;
 
   /// Check if device supports any biometric authentication
   Future<bool> canCheckBiometrics() async {
@@ -148,6 +147,6 @@ class BiometricAuthLockedOut extends BiometricAuthResult {
 }
 
 class BiometricAuthError extends BiometricAuthResult {
-  final String message;
   const BiometricAuthError(this.message);
+  final String message;
 }
