@@ -58,7 +58,8 @@ void main() {
 
         expect(
           find.textContaining(
-              'not a substitute for professional mental health'),
+            'not a substitute for professional mental health',
+          ),
           findsOneWidget,
         );
       });

@@ -244,5 +244,325 @@ void main() {
         expect(str, contains('calm'));
       });
     });
+
+    // Story 2.4 — Nuance fields
+    group('nuance fields (Story 2.4)', () {
+      test('defaults secondaryEmotions to empty list', () {
+        expect(result.secondaryEmotions, isEmpty);
+      });
+
+      test('defaults intensity to moderate', () {
+        expect(result.intensity, equals('moderate'));
+      });
+
+      test('defaults confidence to 0.7', () {
+        expect(result.confidence, equals(0.7));
+      });
+
+      test('creates with nuance fields', () {
+        final nuanced = CheckInResult(
+          readinessScore: 4,
+          emotionDetected: 'anxious',
+          processingType: 'edge',
+          durationMs: 12000,
+          timestamp: DateTime.utc(2026, 2, 10),
+          coachResponse: 'Some response',
+          secondaryEmotions: ['stressed', 'tired'],
+          intensity: 'strong',
+          confidence: 0.82,
+        );
+        expect(nuanced.secondaryEmotions, equals(['stressed', 'tired']));
+        expect(nuanced.intensity, equals('strong'));
+        expect(nuanced.confidence, equals(0.82));
+      });
+
+      test('factory now() accepts nuance fields', () {
+        final now = CheckInResult.now(
+          readinessScore: 5,
+          emotionDetected: 'mixed',
+          processingType: 'cloud',
+          durationMs: 20000,
+          coachResponse: 'Test',
+          secondaryEmotions: ['tired'],
+          intensity: 'mild',
+          confidence: 0.45,
+        );
+        expect(now.secondaryEmotions, equals(['tired']));
+        expect(now.intensity, equals('mild'));
+        expect(now.confidence, equals(0.45));
+      });
+
+      test('copyWith updates nuance fields', () {
+        final updated = result.copyWith(
+          secondaryEmotions: ['content'],
+          intensity: 'strong',
+          confidence: 0.9,
+        );
+        expect(updated.secondaryEmotions, equals(['content']));
+        expect(updated.intensity, equals('strong'));
+        expect(updated.confidence, equals(0.9));
+        // original unchanged
+        expect(result.secondaryEmotions, isEmpty);
+      });
+
+      test('toJson includes nuance fields', () {
+        final nuanced = result.copyWith(
+          secondaryEmotions: ['stressed', 'tired'],
+          intensity: 'strong',
+          confidence: 0.85,
+        );
+        final json = nuanced.toJson();
+        expect(json['secondaryEmotions'], equals(['stressed', 'tired']));
+        expect(json['intensity'], equals('strong'));
+        expect(json['confidence'], equals(0.85));
+      });
+
+      test('fromJson roundtrip with nuance fields', () {
+        final nuanced = result.copyWith(
+          secondaryEmotions: ['stressed'],
+          intensity: 'mild',
+          confidence: 0.4,
+        );
+        final json = nuanced.toJson();
+        final restored = CheckInResult.fromJson(json);
+        expect(restored, equals(nuanced));
+      });
+
+      test('fromJson handles missing nuance fields (backward compat)', () {
+        final json = {
+          'readinessScore': 7,
+          'emotionDetected': 'calm',
+          'processingType': 'edge',
+          'durationMs': 15000,
+          'timestamp': '2026-02-08T14:30:00.000Z',
+          'coachResponse': "I'm hearing a steady energy today.",
+        };
+        final restored = CheckInResult.fromJson(json);
+        expect(restored.secondaryEmotions, isEmpty);
+        expect(restored.intensity, equals('moderate'));
+        expect(restored.confidence, equals(0.7));
+      });
+
+      test('equality considers nuance fields', () {
+        final a = result.copyWith(
+          secondaryEmotions: ['stressed'],
+          intensity: 'strong',
+          confidence: 0.8,
+        );
+        final b = result.copyWith(
+          secondaryEmotions: ['stressed'],
+          intensity: 'strong',
+          confidence: 0.8,
+        );
+        expect(a, equals(b));
+      });
+
+      test('inequality when nuance fields differ', () {
+        final a = result.copyWith(
+          secondaryEmotions: ['stressed'],
+        );
+        final b = result.copyWith(
+          secondaryEmotions: ['tired'],
+        );
+        expect(a, isNot(equals(b)));
+      });
+
+      test('secondaryEmotionsJson encodes correctly', () {
+        final nuanced = result.copyWith(
+          secondaryEmotions: ['stressed', 'tired'],
+        );
+        expect(
+          nuanced.secondaryEmotionsJson,
+          equals('["stressed","tired"]'),
+        );
+      });
+    });
+
+    // Story 2.5 — Confirmation fields
+    group('confirmation fields (Story 2.5)', () {
+      test('defaults confirmedEmotion to null', () {
+        expect(result.confirmedEmotion, isNull);
+      });
+
+      test('defaults isConfirmed to false', () {
+        expect(result.isConfirmed, isFalse);
+      });
+
+      test('defaults wasCorrected to false', () {
+        expect(result.wasCorrected, isFalse);
+      });
+
+      test('defaults userNotes to null', () {
+        expect(result.userNotes, isNull);
+      });
+
+      test('creates with confirmation fields', () {
+        final confirmed = CheckInResult(
+          readinessScore: 7,
+          emotionDetected: 'calm',
+          processingType: 'edge',
+          durationMs: 15000,
+          timestamp: DateTime.utc(2026, 2, 10),
+          coachResponse: 'Test',
+          confirmedEmotion: 'calm',
+          isConfirmed: true,
+          wasCorrected: false,
+          userNotes: 'Feeling pretty good today',
+        );
+        expect(confirmed.confirmedEmotion, equals('calm'));
+        expect(confirmed.isConfirmed, isTrue);
+        expect(confirmed.wasCorrected, isFalse);
+        expect(confirmed.userNotes, equals('Feeling pretty good today'));
+      });
+
+      test('copyWith updates confirmation fields', () {
+        final updated = result.copyWith(
+          confirmedEmotion: 'anxious',
+          isConfirmed: true,
+          wasCorrected: true,
+          userNotes: 'Actually feeling anxious',
+        );
+        expect(updated.confirmedEmotion, equals('anxious'));
+        expect(updated.isConfirmed, isTrue);
+        expect(updated.wasCorrected, isTrue);
+        expect(updated.userNotes, equals('Actually feeling anxious'));
+        // Original unchanged
+        expect(result.confirmedEmotion, isNull);
+        expect(result.isConfirmed, isFalse);
+      });
+
+      test('toJson includes confirmation fields', () {
+        final confirmed = result.copyWith(
+          confirmedEmotion: 'stressed',
+          isConfirmed: true,
+          wasCorrected: true,
+          userNotes: 'Note',
+        );
+        final json = confirmed.toJson();
+        expect(json['confirmedEmotion'], equals('stressed'));
+        expect(json['isConfirmed'], isTrue);
+        expect(json['wasCorrected'], isTrue);
+        expect(json['userNotes'], equals('Note'));
+      });
+
+      test('toJson excludes null confirmation fields', () {
+        final json = result.toJson();
+        expect(json.containsKey('confirmedEmotion'), isFalse);
+        expect(json.containsKey('userNotes'), isFalse);
+        expect(json['isConfirmed'], isFalse);
+        expect(json['wasCorrected'], isFalse);
+      });
+
+      test('fromJson roundtrip with confirmation fields', () {
+        final confirmed = result.copyWith(
+          confirmedEmotion: 'tired',
+          isConfirmed: true,
+          wasCorrected: true,
+          userNotes: 'Long day',
+        );
+        final json = confirmed.toJson();
+        final restored = CheckInResult.fromJson(json);
+        expect(restored, equals(confirmed));
+      });
+
+      test('fromJson handles missing confirmation fields (backward compat)',
+          () {
+        final json = {
+          'readinessScore': 7,
+          'emotionDetected': 'calm',
+          'processingType': 'edge',
+          'durationMs': 15000,
+          'timestamp': '2026-02-08T14:30:00.000Z',
+          'coachResponse': "I'm hearing a steady energy today.",
+        };
+        final restored = CheckInResult.fromJson(json);
+        expect(restored.confirmedEmotion, isNull);
+        expect(restored.isConfirmed, isFalse);
+        expect(restored.wasCorrected, isFalse);
+        expect(restored.userNotes, isNull);
+      });
+
+      test('equality considers confirmation fields', () {
+        final a = result.copyWith(
+          confirmedEmotion: 'calm',
+          isConfirmed: true,
+        );
+        final b = result.copyWith(
+          confirmedEmotion: 'calm',
+          isConfirmed: true,
+        );
+        expect(a, equals(b));
+      });
+
+      test('inequality when confirmation fields differ', () {
+        final a = result.copyWith(
+          confirmedEmotion: 'calm',
+          isConfirmed: true,
+        );
+        final b = result.copyWith(
+          confirmedEmotion: 'anxious',
+          isConfirmed: true,
+          wasCorrected: true,
+        );
+        expect(a, isNot(equals(b)));
+      });
+    });
+
+    group('applyConfirmation (Story 2.5)', () {
+      test('confirms same emotion sets isConfirmed true, wasCorrected false',
+          () {
+        final confirmed = result.applyConfirmation(emotion: 'calm');
+        expect(confirmed.confirmedEmotion, equals('calm'));
+        expect(confirmed.isConfirmed, isTrue);
+        expect(confirmed.wasCorrected, isFalse);
+        expect(confirmed.userNotes, isNull);
+      });
+
+      test('correcting emotion sets wasCorrected true', () {
+        final corrected = result.applyConfirmation(emotion: 'anxious');
+        expect(corrected.confirmedEmotion, equals('anxious'));
+        expect(corrected.isConfirmed, isTrue);
+        expect(corrected.wasCorrected, isTrue);
+      });
+
+      test('includes notes when provided', () {
+        final confirmed =
+            result.applyConfirmation(emotion: 'calm', notes: 'A note');
+        expect(confirmed.userNotes, equals('A note'));
+      });
+
+      test('preserves all other fields', () {
+        final confirmed = result.applyConfirmation(emotion: 'calm');
+        expect(confirmed.readinessScore, equals(result.readinessScore));
+        expect(confirmed.emotionDetected, equals(result.emotionDetected));
+        expect(confirmed.processingType, equals(result.processingType));
+        expect(confirmed.durationMs, equals(result.durationMs));
+        expect(confirmed.timestamp, equals(result.timestamp));
+        expect(confirmed.coachResponse, equals(result.coachResponse));
+        expect(
+            confirmed.secondaryEmotions, equals(result.secondaryEmotions));
+        expect(confirmed.intensity, equals(result.intensity));
+        expect(confirmed.confidence, equals(result.confidence));
+      });
+
+      test('empty notes stored as null', () {
+        final confirmed =
+            result.applyConfirmation(emotion: 'calm', notes: '');
+        expect(confirmed.userNotes, isNull);
+      });
+
+      test('applyConfirmation roundtrip through JSON', () {
+        final confirmed = result.applyConfirmation(
+          emotion: 'stressed',
+          notes: 'Work was tough',
+        );
+        final json = confirmed.toJson();
+        final restored = CheckInResult.fromJson(json);
+        expect(restored.confirmedEmotion, equals('stressed'));
+        expect(restored.isConfirmed, isTrue);
+        expect(restored.wasCorrected, isTrue);
+        expect(restored.userNotes, equals('Work was tough'));
+      });
+    });
   });
 }

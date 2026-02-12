@@ -10,9 +10,9 @@ import 'package:moodvoice_flutter/core/theme/app_typography.dart';
 /// AC #6: Screen reader compatibility (NFR31)
 class VoiceAnalysisExplanationScreen extends ConsumerStatefulWidget {
   const VoiceAnalysisExplanationScreen({
-    super.key,
     required this.onBack,
     required this.onContinue,
+    super.key,
   });
   final VoidCallback onBack;
   final VoidCallback onContinue;

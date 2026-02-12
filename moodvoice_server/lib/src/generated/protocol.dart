@@ -12,7 +12,9 @@
 import 'package:serverpod/serverpod.dart' as _i1;
 import 'package:serverpod/protocol.dart' as _i2;
 import 'greeting.dart' as _i3;
+import 'cloud_emotion_result.dart' as _i4;
 export 'greeting.dart';
+export 'cloud_emotion_result.dart';
 
 class Protocol extends _i1.SerializationManagerServer {
   Protocol._();
@@ -34,8 +36,21 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i3.Greeting) {
       return _i3.Greeting.fromJson(data) as T;
     }
+    if (t == _i4.CloudEmotionResult) {
+      return _i4.CloudEmotionResult.fromJson(data) as T;
+    }
     if (t == _i1.getType<_i3.Greeting?>()) {
       return (data != null ? _i3.Greeting.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i4.CloudEmotionResult?>()) {
+      return (data != null ? _i4.CloudEmotionResult.fromJson(data) : null) as T;
+    }
+    if (t == Map<String, double>) {
+      return (data as Map).map((k, v) =>
+          MapEntry(deserialize<String>(k), deserialize<double>(v))) as T;
+    }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
     try {
       return _i2.Protocol().deserialize<T>(data, t);
@@ -49,6 +64,9 @@ class Protocol extends _i1.SerializationManagerServer {
     if (className != null) return className;
     if (data is _i3.Greeting) {
       return 'Greeting';
+    }
+    if (data is _i4.CloudEmotionResult) {
+      return 'CloudEmotionResult';
     }
     className = _i2.Protocol().getClassNameForObject(data);
     if (className != null) {
@@ -65,6 +83,9 @@ class Protocol extends _i1.SerializationManagerServer {
     }
     if (dataClassName == 'Greeting') {
       return deserialize<_i3.Greeting>(data['data']);
+    }
+    if (dataClassName == 'CloudEmotionResult') {
+      return deserialize<_i4.CloudEmotionResult>(data['data']);
     }
     if (dataClassName.startsWith('serverpod.')) {
       data['className'] = dataClassName.substring(10);

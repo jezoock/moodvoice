@@ -1,5 +1,8 @@
-/// Result of a voice check-in (Story 1.8)
+import 'dart:convert';
+
+/// Result of a voice check-in (Story 1.8, extended Stories 2.4, 2.5)
 /// Per FR39: First check-in with guidance during onboarding
+/// Per FR5: Users can confirm or correct detected emotion
 /// Per architecture: check_in data model with readiness_score, emotion, processing_type
 class CheckInResult {
   CheckInResult({
@@ -9,6 +12,13 @@ class CheckInResult {
     required this.durationMs,
     required this.timestamp,
     required this.coachResponse,
+    this.secondaryEmotions = const [],
+    this.intensity = 'moderate',
+    this.confidence = 0.7,
+    this.confirmedEmotion,
+    this.isConfirmed = false,
+    this.wasCorrected = false,
+    this.userNotes,
   }) {
     if (readinessScore < 1 || readinessScore > 10) {
       throw ArgumentError(
@@ -24,6 +34,9 @@ class CheckInResult {
     required String processingType,
     required int durationMs,
     required String coachResponse,
+    List<String> secondaryEmotions = const [],
+    String intensity = 'moderate',
+    double confidence = 0.7,
   }) {
     return CheckInResult(
       readinessScore: readinessScore,
@@ -32,6 +45,9 @@ class CheckInResult {
       durationMs: durationMs,
       timestamp: DateTime.now().toUtc(),
       coachResponse: coachResponse,
+      secondaryEmotions: secondaryEmotions,
+      intensity: intensity,
+      confidence: confidence,
     );
   }
 
@@ -43,6 +59,15 @@ class CheckInResult {
       durationMs: json['durationMs'] as int,
       timestamp: DateTime.parse(json['timestamp'] as String),
       coachResponse: json['coachResponse'] as String,
+      secondaryEmotions: (json['secondaryEmotions'] as List<dynamic>?)
+              ?.cast<String>() ??
+          const [],
+      intensity: json['intensity'] as String? ?? 'moderate',
+      confidence: (json['confidence'] as num?)?.toDouble() ?? 0.7,
+      confirmedEmotion: json['confirmedEmotion'] as String?,
+      isConfirmed: json['isConfirmed'] as bool? ?? false,
+      wasCorrected: json['wasCorrected'] as bool? ?? false,
+      userNotes: json['userNotes'] as String?,
     );
   }
   final int readinessScore;
@@ -51,6 +76,21 @@ class CheckInResult {
   final int durationMs;
   final DateTime timestamp;
   final String coachResponse;
+  final List<String> secondaryEmotions;
+  final String intensity;
+  final double confidence;
+
+  /// Story 2.5: User-confirmed or corrected emotion (null if skipped)
+  final String? confirmedEmotion;
+
+  /// Story 2.5: Whether the user explicitly confirmed the detection
+  final bool isConfirmed;
+
+  /// Story 2.5: Whether the user changed the detected emotion
+  final bool wasCorrected;
+
+  /// Story 2.5: Optional text note from user (max 200 chars)
+  final String? userNotes;
 
   /// Tone level based on readiness score
   /// Standard (6-10), Neutral (3-5), Clinical (1-2)
@@ -88,6 +128,25 @@ class CheckInResult {
     return '${seconds}s';
   }
 
+  /// Encode secondaryEmotions as JSON string for database storage
+  String get secondaryEmotionsJson => jsonEncode(secondaryEmotions);
+
+  /// Story 2.5: Apply user confirmation or correction to this result.
+  /// Returns a new CheckInResult with confirmation fields populated.
+  CheckInResult applyConfirmation({
+    required String emotion,
+    String? notes,
+  }) {
+    final trimmedNotes =
+        notes != null && notes.isNotEmpty ? notes : null;
+    return copyWith(
+      confirmedEmotion: emotion,
+      isConfirmed: true,
+      wasCorrected: emotion != emotionDetected,
+      userNotes: trimmedNotes,
+    );
+  }
+
   CheckInResult copyWith({
     int? readinessScore,
     String? emotionDetected,
@@ -95,6 +154,13 @@ class CheckInResult {
     int? durationMs,
     DateTime? timestamp,
     String? coachResponse,
+    List<String>? secondaryEmotions,
+    String? intensity,
+    double? confidence,
+    String? confirmedEmotion,
+    bool? isConfirmed,
+    bool? wasCorrected,
+    String? userNotes,
   }) {
     return CheckInResult(
       readinessScore: readinessScore ?? this.readinessScore,
@@ -103,18 +169,37 @@ class CheckInResult {
       durationMs: durationMs ?? this.durationMs,
       timestamp: timestamp ?? this.timestamp,
       coachResponse: coachResponse ?? this.coachResponse,
+      secondaryEmotions: secondaryEmotions ?? this.secondaryEmotions,
+      intensity: intensity ?? this.intensity,
+      confidence: confidence ?? this.confidence,
+      confirmedEmotion: confirmedEmotion ?? this.confirmedEmotion,
+      isConfirmed: isConfirmed ?? this.isConfirmed,
+      wasCorrected: wasCorrected ?? this.wasCorrected,
+      userNotes: userNotes ?? this.userNotes,
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {
+    final json = <String, dynamic>{
       'readinessScore': readinessScore,
       'emotionDetected': emotionDetected,
       'processingType': processingType,
       'durationMs': durationMs,
       'timestamp': timestamp.toIso8601String(),
       'coachResponse': coachResponse,
+      'secondaryEmotions': secondaryEmotions,
+      'intensity': intensity,
+      'confidence': confidence,
+      'isConfirmed': isConfirmed,
+      'wasCorrected': wasCorrected,
     };
+    if (confirmedEmotion != null) {
+      json['confirmedEmotion'] = confirmedEmotion;
+    }
+    if (userNotes != null) {
+      json['userNotes'] = userNotes;
+    }
+    return json;
   }
 
   @override
@@ -126,7 +211,14 @@ class CheckInResult {
         processingType == other.processingType &&
         durationMs == other.durationMs &&
         timestamp == other.timestamp &&
-        coachResponse == other.coachResponse;
+        coachResponse == other.coachResponse &&
+        _listsEqual(secondaryEmotions, other.secondaryEmotions) &&
+        intensity == other.intensity &&
+        confidence == other.confidence &&
+        confirmedEmotion == other.confirmedEmotion &&
+        isConfirmed == other.isConfirmed &&
+        wasCorrected == other.wasCorrected &&
+        userNotes == other.userNotes;
   }
 
   @override
@@ -137,6 +229,13 @@ class CheckInResult {
         durationMs,
         timestamp,
         coachResponse,
+        Object.hashAll(secondaryEmotions),
+        intensity,
+        confidence,
+        confirmedEmotion,
+        isConfirmed,
+        wasCorrected,
+        userNotes,
       );
 
   @override
@@ -144,5 +243,14 @@ class CheckInResult {
       'readinessScore: $readinessScore, '
       'emotionDetected: $emotionDetected, '
       'processingType: $processingType, '
+      'intensity: $intensity, '
       'durationMs: $durationMs)';
+
+  static bool _listsEqual(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }

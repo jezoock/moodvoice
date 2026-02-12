@@ -56,11 +56,11 @@ development_status:
   epic-2: in-progress
   2-1-voice-check-in-initiation: review
   2-2-edge-voice-processing: review
-  2-3-cloud-voice-processing: backlog
-  2-4-emotional-nuance-detection: backlog
-  2-5-emotion-confirmation-correction: backlog
-  2-6-readiness-score-display: backlog
-  2-7-adaptive-tone-response-system: backlog
+  2-3-cloud-voice-processing: review
+  2-4-emotional-nuance-detection: review
+  2-5-emotion-confirmation-correction: review
+  2-6-readiness-score-display: review
+  2-7-adaptive-tone-response-system: review
   epic-2-retrospective: optional
 
   # Epic 3: Pattern Intelligence & Personalized Guidance

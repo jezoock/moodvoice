@@ -88,8 +88,10 @@ void main() {
         expect(status, isA<SessionStatusNearExpiry>());
         expect(status.isValid, isTrue);
         expect(status.requiresReauth, isFalse);
-        expect((status as SessionStatusNearExpiry).minutesRemaining,
-            lessThanOrEqualTo(3));
+        expect(
+          (status as SessionStatusNearExpiry).minutesRemaining,
+          lessThanOrEqualTo(3),
+        );
       });
 
       test('should return expired for expired session', () async {

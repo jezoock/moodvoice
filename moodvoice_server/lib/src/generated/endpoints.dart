@@ -10,19 +10,57 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/serverpod.dart' as _i1;
-import '../greeting_endpoint.dart' as _i2;
+import '../endpoints/check_in_endpoint.dart' as _i2;
+import '../greeting_endpoint.dart' as _i3;
+import 'dart:typed_data' as _i4;
 
 class Endpoints extends _i1.EndpointDispatch {
   @override
   void initializeEndpoints(_i1.Server server) {
     var endpoints = <String, _i1.Endpoint>{
-      'greeting': _i2.GreetingEndpoint()
+      'checkIn': _i2.CheckInEndpoint()
+        ..initialize(
+          server,
+          'checkIn',
+          null,
+        ),
+      'greeting': _i3.GreetingEndpoint()
         ..initialize(
           server,
           'greeting',
           null,
-        )
+        ),
     };
+    connectors['checkIn'] = _i1.EndpointConnector(
+      name: 'checkIn',
+      endpoint: endpoints['checkIn']!,
+      methodConnectors: {
+        'analyzeVoice': _i1.MethodConnector(
+          name: 'analyzeVoice',
+          params: {
+            'audioData': _i1.ParameterDescription(
+              name: 'audioData',
+              type: _i1.getType<_i4.ByteData>(),
+              nullable: false,
+            ),
+            'durationMs': _i1.ParameterDescription(
+              name: 'durationMs',
+              type: _i1.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call: (
+            _i1.Session session,
+            Map<String, dynamic> params,
+          ) async =>
+              (endpoints['checkIn'] as _i2.CheckInEndpoint).analyzeVoice(
+            session,
+            params['audioData'],
+            params['durationMs'],
+          ),
+        )
+      },
+    );
     connectors['greeting'] = _i1.EndpointConnector(
       name: 'greeting',
       endpoint: endpoints['greeting']!,
@@ -40,7 +78,7 @@ class Endpoints extends _i1.EndpointDispatch {
             _i1.Session session,
             Map<String, dynamic> params,
           ) async =>
-              (endpoints['greeting'] as _i2.GreetingEndpoint).hello(
+              (endpoints['greeting'] as _i3.GreetingEndpoint).hello(
             session,
             params['name'],
           ),

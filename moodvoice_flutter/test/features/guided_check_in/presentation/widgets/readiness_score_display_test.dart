@@ -8,6 +8,9 @@ void main() {
     required int score,
     required String emotionDetected,
     required String coachResponse,
+    List<String> secondaryEmotions = const [],
+    String intensity = 'moderate',
+    double confidence = 0.7,
   }) {
     return MaterialApp(
       home: Scaffold(
@@ -17,6 +20,9 @@ void main() {
             score: score,
             emotionDetected: emotionDetected,
             coachResponse: coachResponse,
+            secondaryEmotions: secondaryEmotions,
+            intensity: intensity,
+            confidence: confidence,
           ),
         ),
       ),
@@ -191,6 +197,129 @@ void main() {
 
         expect(
           find.bySemanticsLabel(RegExp('Coach.*$response')),
+          findsOneWidget,
+        );
+      });
+    });
+
+    // Story 2.4 — Nuance display
+    group('nuance display (Story 2.4)', () {
+      testWidgets('shows primary emotion with confidence', (tester) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            score: 4,
+            emotionDetected: 'anxious',
+            coachResponse: 'Some response.',
+            confidence: 0.78,
+          ),
+        );
+
+        expect(
+          find.text("I'm hearing anxious energy (78%)"),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('shows secondary emotions when present', (tester) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            score: 4,
+            emotionDetected: 'anxious',
+            coachResponse: 'Some response.',
+            secondaryEmotions: ['stressed', 'tired'],
+          ),
+        );
+
+        expect(
+          find.text('Also sensing: stressed, tired'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('hides secondary emotions when empty', (tester) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            score: 7,
+            emotionDetected: 'calm',
+            coachResponse: 'Grounded.',
+          ),
+        );
+
+        expect(find.textContaining('Also sensing'), findsNothing);
+      });
+
+      testWidgets('shows intensity indicator', (tester) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            score: 4,
+            emotionDetected: 'anxious',
+            coachResponse: 'Response.',
+            intensity: 'strong',
+          ),
+        );
+
+        expect(find.text('Strong intensity'), findsOneWidget);
+      });
+
+      testWidgets('shows moderate intensity', (tester) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            score: 7,
+            emotionDetected: 'calm',
+            coachResponse: 'Response.',
+            intensity: 'moderate',
+          ),
+        );
+
+        expect(find.text('Moderate intensity'), findsOneWidget);
+      });
+
+      testWidgets('shows mild intensity', (tester) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            score: 5,
+            emotionDetected: 'mixed',
+            coachResponse: 'Response.',
+            intensity: 'mild',
+          ),
+        );
+
+        expect(find.text('Mild intensity'), findsOneWidget);
+      });
+
+      testWidgets('has accessible semantic label for primary emotion',
+          (tester) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            score: 4,
+            emotionDetected: 'anxious',
+            coachResponse: 'Response.',
+            intensity: 'strong',
+            confidence: 0.82,
+          ),
+        );
+
+        expect(
+          find.bySemanticsLabel(
+            'Strong intensity anxious, 82% confidence',
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('has accessible semantic label for secondary emotions',
+          (tester) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            score: 4,
+            emotionDetected: 'anxious',
+            coachResponse: 'Response.',
+            secondaryEmotions: ['stressed', 'tired'],
+          ),
+        );
+
+        expect(
+          find.bySemanticsLabel('Also sensing: stressed, tired'),
           findsOneWidget,
         );
       });

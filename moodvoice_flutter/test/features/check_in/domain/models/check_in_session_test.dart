@@ -7,15 +7,25 @@ void main() {
       expect(CheckInSessionStatus.values, hasLength(6));
       expect(CheckInSessionStatus.values, contains(CheckInSessionStatus.idle));
       expect(
-          CheckInSessionStatus.values, contains(CheckInSessionStatus.recording));
+        CheckInSessionStatus.values,
+        contains(CheckInSessionStatus.recording),
+      );
       expect(
-          CheckInSessionStatus.values, contains(CheckInSessionStatus.stopped));
-      expect(CheckInSessionStatus.values,
-          contains(CheckInSessionStatus.processing));
-      expect(CheckInSessionStatus.values,
-          contains(CheckInSessionStatus.completed));
-      expect(CheckInSessionStatus.values,
-          contains(CheckInSessionStatus.cancelled));
+        CheckInSessionStatus.values,
+        contains(CheckInSessionStatus.stopped),
+      );
+      expect(
+        CheckInSessionStatus.values,
+        contains(CheckInSessionStatus.processing),
+      );
+      expect(
+        CheckInSessionStatus.values,
+        contains(CheckInSessionStatus.completed),
+      );
+      expect(
+        CheckInSessionStatus.values,
+        contains(CheckInSessionStatus.cancelled),
+      );
     });
   });
 
@@ -25,14 +35,14 @@ void main() {
     setUp(() {
       session = CheckInSession(
         id: 'test-uuid-123',
-        startedAt: DateTime.utc(2026, 2, 9, 10, 0),
+        startedAt: DateTime.utc(2026, 2, 9, 10),
       );
     });
 
     test('creates with default values', () {
       expect(session.id, 'test-uuid-123');
       expect(session.audioPath, isNull);
-      expect(session.startedAt, DateTime.utc(2026, 2, 9, 10, 0));
+      expect(session.startedAt, DateTime.utc(2026, 2, 9, 10));
       expect(session.stoppedAt, isNull);
       expect(session.durationMs, 0);
       expect(session.status, CheckInSessionStatus.idle);
@@ -42,7 +52,7 @@ void main() {
       final fullSession = CheckInSession(
         id: 'uuid-456',
         audioPath: '/tmp/recording.m4a',
-        startedAt: DateTime.utc(2026, 2, 9, 10, 0),
+        startedAt: DateTime.utc(2026, 2, 9, 10),
         stoppedAt: DateTime.utc(2026, 2, 9, 10, 1),
         durationMs: 60000,
         status: CheckInSessionStatus.completed,
@@ -126,7 +136,7 @@ void main() {
     test('equality works correctly', () {
       final other = CheckInSession(
         id: 'test-uuid-123',
-        startedAt: DateTime.utc(2026, 2, 9, 10, 0),
+        startedAt: DateTime.utc(2026, 2, 9, 10),
       );
 
       expect(session, equals(other));
@@ -136,7 +146,7 @@ void main() {
     test('inequality with different id', () {
       final other = CheckInSession(
         id: 'different-uuid',
-        startedAt: DateTime.utc(2026, 2, 9, 10, 0),
+        startedAt: DateTime.utc(2026, 2, 9, 10),
       );
 
       expect(session, isNot(equals(other)));

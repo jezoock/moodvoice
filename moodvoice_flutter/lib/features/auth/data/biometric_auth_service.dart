@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
-import 'package:local_auth/local_auth.dart' as local_auth;
 import 'package:local_auth/error_codes.dart' as auth_error;
+import 'package:local_auth/local_auth.dart' as local_auth;
 import 'package:moodvoice_flutter/features/auth/domain/use_cases/setup_biometric_auth.dart';
 
 /// Service for biometric authentication

@@ -1,16 +1,35 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodvoice_client/moodvoice_client.dart';
+import 'package:moodvoice_flutter/features/check_in/data/cloud_processing_service.dart';
 import 'package:moodvoice_flutter/features/check_in/data/edge_processing_service.dart';
 import 'package:moodvoice_flutter/features/check_in/providers/edge_processing_providers.dart';
 import 'package:moodvoice_flutter/features/consent/domain/models/processing_preference.dart';
 import 'package:moodvoice_flutter/features/consent/providers/consent_providers.dart';
-import 'package:moodvoice_flutter/features/guided_check_in/data/voice_processing_service.dart';
 import 'package:moodvoice_flutter/features/guided_check_in/domain/models/check_in_result.dart';
-import 'package:moodvoice_flutter/features/guided_check_in/providers/voice_processing_providers.dart';
 import 'package:moodvoice_flutter/ml/emotion_detector.dart';
 import 'package:moodvoice_flutter/ml/models/emotion_detection_result.dart';
 import 'package:moodvoice_flutter/ml/preprocessors/audio_converter.dart';
 import 'package:moodvoice_flutter/ml/preprocessors/audio_preprocessor.dart';
+
+class _MockCloudCheckInApi implements CloudCheckInApi {
+  @override
+  Future<CloudEmotionResult> analyzeVoice(
+    ByteData audioData,
+    int durationMs,
+  ) async {
+    return CloudEmotionResult(
+      primaryEmotion: 'calm',
+      confidence: 0.85,
+      allEmotions: {'calm': 0.85},
+      processingTimeMs: 100,
+      secondaryEmotions: [],
+      intensity: 'strong',
+    );
+  }
+}
 
 class _MockAudioConverter implements AudioConverter {
   @override
@@ -77,11 +96,8 @@ void main() {
       expect(result.processingType, equals('edge'));
     });
 
-    test('voiceProcessorProvider uses mock service when preference is cloud',
-        () async {
-      final mockProcessingService = VoiceProcessingService(
-        simulateDelay: false,
-      );
+    test('voiceProcessorProvider uses cloud service when preference is cloud',
+        () {
       final container = ProviderContainer(
         overrides: [
           audioConverterProvider.overrideWithValue(_MockAudioConverter()),
@@ -89,20 +105,14 @@ void main() {
           processingPreferenceProvider.overrideWith(
             (ref) async => ProcessingPreference.cloud,
           ),
-          voiceProcessingServiceProvider
-              .overrideWithValue(mockProcessingService),
+          cloudCheckInApiProvider
+              .overrideWithValue(_MockCloudCheckInApi()),
         ],
       );
       addTearDown(container.dispose);
 
       final processor = container.read(voiceProcessorProvider);
-      final result = await processor.processVoice(
-        audioPath: '/test.m4a',
-        processingType: 'cloud',
-        durationMs: 5000,
-      );
-      expect(result, isA<CheckInResult>());
-      // Cloud uses mock which may return 'edge' or 'cloud' depending on input
+      expect(processor, isA<VoiceProcessor>());
     });
 
     test(

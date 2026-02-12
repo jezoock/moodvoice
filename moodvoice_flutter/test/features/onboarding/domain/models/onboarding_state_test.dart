@@ -127,7 +127,9 @@ void main() {
         expect(copy.currentStep, equals(OnboardingStep.voiceExplanation));
         expect(copy.completedSteps, equals(original.completedSteps));
         expect(
-            copy.hasViewedCurrentStep, equals(original.hasViewedCurrentStep));
+          copy.hasViewedCurrentStep,
+          equals(original.hasViewedCurrentStep),
+        );
       });
 
       test('creates copy with modified completedSteps', () {

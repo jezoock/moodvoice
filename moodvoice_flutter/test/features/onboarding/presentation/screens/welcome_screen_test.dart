@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:moodvoice_flutter/features/onboarding/presentation/screens/welcome_screen.dart';
 
 void main() {
@@ -23,7 +23,8 @@ void main() {
         await tester.pumpWidget(buildTestWidget());
         expect(
           find.text(
-              'MoodVoice understands how you feel without requiring you to explain.'),
+            'MoodVoice understands how you feel without requiring you to explain.',
+          ),
           findsOneWidget,
         );
       });
@@ -40,7 +41,8 @@ void main() {
         await tester.pumpWidget(buildTestWidget());
         expect(
           find.text(
-              'Get your daily Emotional Readiness Score in under 60 seconds'),
+            'Get your daily Emotional Readiness Score in under 60 seconds',
+          ),
           findsOneWidget,
         );
       });
@@ -108,14 +110,20 @@ void main() {
         await tester.pumpWidget(buildTestWidget());
 
         // Verify bullet points are readable as text
-        expect(find.text('Just speak naturally - no prompts, no logging'),
-            findsOneWidget);
         expect(
-            find.text(
-                'Get your daily Emotional Readiness Score in under 60 seconds'),
-            findsOneWidget);
-        expect(find.text('Adaptive support that matches your emotional state'),
-            findsOneWidget);
+          find.text('Just speak naturally - no prompts, no logging'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Get your daily Emotional Readiness Score in under 60 seconds',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Adaptive support that matches your emotional state'),
+          findsOneWidget,
+        );
       });
     });
 

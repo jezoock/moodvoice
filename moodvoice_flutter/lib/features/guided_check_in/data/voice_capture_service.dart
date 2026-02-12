@@ -26,9 +26,7 @@ class VoiceCaptureService {
     final path = '${tempDir.path}/check_in_$timestamp.m4a';
 
     await _recorder.start(
-      const RecordConfig(
-        sampleRate: 44100,
-      ),
+      const RecordConfig(),
       path: path,
     );
 

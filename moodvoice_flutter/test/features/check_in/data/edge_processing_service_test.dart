@@ -157,5 +157,68 @@ void main() {
         expect(score, lessThanOrEqualTo(10));
       }
     });
+
+    // Story 2.4 — Nuance extraction in edge pipeline
+    test('processAudio extracts secondary emotions from allEmotions', () async {
+      mockDetector.resultOverride = const EmotionDetectionResult(
+        primaryEmotion: 'anxious',
+        confidence: 0.8,
+        allEmotions: {
+          'anxious': 0.8,
+          'stressed': 0.65,
+          'tired': 0.55,
+          'calm': 0.1,
+        },
+        processingTimeMs: 150,
+      );
+      final result = await service.processAudio('/test.m4a', 5000);
+      expect(result.secondaryEmotions, equals(['stressed', 'tired']));
+    });
+
+    test('processAudio returns empty secondary when none above threshold', () async {
+      mockDetector.resultOverride = const EmotionDetectionResult(
+        primaryEmotion: 'calm',
+        confidence: 0.85,
+        allEmotions: {'calm': 0.85, 'content': 0.3, 'focused': 0.2},
+        processingTimeMs: 100,
+      );
+      final result = await service.processAudio('/test.m4a', 5000);
+      expect(result.secondaryEmotions, isEmpty);
+    });
+
+    test('processAudio calculates intensity from confidence', () async {
+      mockDetector.resultOverride = const EmotionDetectionResult(
+        primaryEmotion: 'anxious',
+        confidence: 0.8,
+        allEmotions: {'anxious': 0.8},
+        processingTimeMs: 100,
+      );
+      final result = await service.processAudio('/test.m4a', 5000);
+      expect(result.intensity, equals('strong'));
+    });
+
+    test('processAudio passes through confidence value', () async {
+      mockDetector.resultOverride = const EmotionDetectionResult(
+        primaryEmotion: 'calm',
+        confidence: 0.65,
+        allEmotions: {'calm': 0.65},
+        processingTimeMs: 100,
+      );
+      final result = await service.processAudio('/test.m4a', 5000);
+      expect(result.confidence, equals(0.65));
+      expect(result.intensity, equals('moderate'));
+    });
+
+    test('processAudio mild intensity for low confidence', () async {
+      mockDetector.resultOverride = const EmotionDetectionResult(
+        primaryEmotion: 'mixed',
+        confidence: 0.4,
+        allEmotions: {'mixed': 0.4, 'tired': 0.3},
+        processingTimeMs: 100,
+      );
+      final result = await service.processAudio('/test.m4a', 5000);
+      expect(result.intensity, equals('mild'));
+      expect(result.confidence, equals(0.4));
+    });
   });
 }

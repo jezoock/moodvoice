@@ -57,7 +57,7 @@ void main() {
     });
 
     testWidgets('does not show "Done?" when no silence', (tester) async {
-      await tester.pumpWidget(buildTestWidget(silenceDetected: false));
+      await tester.pumpWidget(buildTestWidget());
       expect(find.text('Done?'), findsNothing);
     });
 

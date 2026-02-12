@@ -85,6 +85,19 @@ class _MockCheckInRepository implements CheckInRepository {
 
   @override
   Future<void> deleteAll() async {}
+
+  @override
+  Future<double?> getAverageScore({int limit = 7}) async => null;
+
+  @override
+  Future<bool> confirmResult(
+    int checkInId, {
+    required String confirmedEmotion,
+    String? notes,
+  }) async => true;
+
+  @override
+  Future<Map<String, int>> getToneLevelDistribution() async => {};
 }
 
 class _MockVoiceProcessor implements VoiceProcessor {
@@ -153,7 +166,7 @@ void main() {
       // Stop recording
       await tester.tap(find.byIcon(Icons.stop));
       await tester.pump();
-      expect(find.text('Analyzing your voice...'), findsOneWidget);
+      expect(find.text('Analyzing on-device...'), findsOneWidget);
     });
 
     testWidgets('shows results after edge processing completes',

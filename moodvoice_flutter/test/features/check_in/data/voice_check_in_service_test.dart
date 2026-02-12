@@ -8,7 +8,7 @@ class MockVoiceCaptureDelegate implements VoiceCaptureDelegate {
   bool permissionGranted = true;
   bool recording = false;
   String? recordingPath;
-  double currentAmplitude = 0.0;
+  double currentAmplitude = 0;
   final List<String> deletedPaths = [];
 
   @override
@@ -123,10 +123,7 @@ void main() {
     late SilenceDetector detector;
 
     setUp(() {
-      detector = SilenceDetector(
-        threshold: 0.05,
-        requiredDuration: const Duration(seconds: 3),
-      );
+      detector = SilenceDetector();
     });
 
     test('does not detect silence initially', () {

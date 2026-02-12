@@ -18,7 +18,9 @@ void main() {
 
     test('cloud is second value', () {
       expect(
-          ProcessingPreference.values[1], equals(ProcessingPreference.cloud));
+        ProcessingPreference.values[1],
+        equals(ProcessingPreference.cloud),
+      );
     });
   });
 
@@ -71,12 +73,16 @@ void main() {
     group('benefits', () {
       test('edge has at least 3 benefits', () {
         expect(
-            ProcessingPreference.edge.benefits.length, greaterThanOrEqualTo(3));
+          ProcessingPreference.edge.benefits.length,
+          greaterThanOrEqualTo(3),
+        );
       });
 
       test('cloud has at least 3 benefits', () {
-        expect(ProcessingPreference.cloud.benefits.length,
-            greaterThanOrEqualTo(3));
+        expect(
+          ProcessingPreference.cloud.benefits.length,
+          greaterThanOrEqualTo(3),
+        );
       });
 
       test('edge benefits include privacy', () {

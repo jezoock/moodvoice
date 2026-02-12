@@ -24,4 +24,28 @@ class CheckInRecords extends Table {
 
   /// Coach response text
   TextColumn get coachResponse => text()();
+
+  /// JSON-encoded list of secondary emotion labels (Story 2.4, nullable for migration)
+  TextColumn get secondaryEmotions => text().nullable()();
+
+  /// Emotional intensity: 'mild', 'moderate', or 'strong' (Story 2.4, nullable for migration)
+  TextColumn get intensity => text().nullable()();
+
+  /// Primary emotion confidence 0.0-1.0 (Story 2.4, nullable for migration)
+  RealColumn get confidence => real().nullable()();
+
+  /// User-confirmed or corrected emotion (Story 2.5, nullable — null if skipped)
+  TextColumn get confirmedEmotion => text().nullable()();
+
+  /// Whether the user explicitly confirmed the detection (Story 2.5, nullable for migration)
+  BoolColumn get isConfirmed => boolean().nullable()();
+
+  /// Whether the user changed the detected emotion (Story 2.5, nullable for migration)
+  BoolColumn get wasCorrected => boolean().nullable()();
+
+  /// Optional text note from user, max 200 chars (Story 2.5, nullable)
+  TextColumn get userNotes => text().nullable()();
+
+  /// Tone level: 'standard', 'neutral', or 'clinical' (Story 2.7, nullable for migration)
+  TextColumn get toneLevel => text().nullable()();
 }

@@ -26,8 +26,6 @@ void main() {
         isRecording: true,
         recordingDuration: const Duration(seconds: 30),
         amplitude: 0.75,
-        silenceDetected: false,
-        error: null,
       );
 
       expect(state.session, session);
@@ -50,10 +48,10 @@ void main() {
     });
 
     test('copyWith preserves unchanged fields', () {
-      final state = VoiceCheckInState(
+      const state = VoiceCheckInState(
         isRecording: true,
         amplitude: 0.8,
-        recordingDuration: const Duration(seconds: 10),
+        recordingDuration: Duration(seconds: 10),
       );
 
       final updated = state.copyWith(silenceDetected: true);
@@ -65,7 +63,7 @@ void main() {
     });
 
     test('copyWith with clearError resets error to null', () {
-      final state = VoiceCheckInState(error: 'Something went wrong');
+      const state = VoiceCheckInState(error: 'Something went wrong');
       final updated = state.copyWith(clearError: true);
 
       expect(updated.error, isNull);
@@ -83,8 +81,8 @@ void main() {
     });
 
     test('copyWith clearError false does not clear error', () {
-      final state = VoiceCheckInState(error: 'Error message');
-      final updated = state.copyWith(clearError: false, amplitude: 0.5);
+      const state = VoiceCheckInState(error: 'Error message');
+      final updated = state.copyWith(amplitude: 0.5);
 
       expect(updated.error, 'Error message');
       expect(updated.amplitude, 0.5);

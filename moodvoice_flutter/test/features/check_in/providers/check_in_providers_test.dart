@@ -9,7 +9,7 @@ class MockVoiceCaptureDelegate implements VoiceCaptureDelegate {
   bool permissionGranted = true;
   bool recording = false;
   String? recordingPath;
-  double currentAmplitude = 0.0;
+  double currentAmplitude = 0;
   final List<String> deletedPaths = [];
 
   @override
@@ -69,8 +69,7 @@ void main() {
     });
 
     test('startRecording transitions to recording state', () async {
-      final notifier =
-          container.read(voiceCheckInStateProvider.notifier);
+      final notifier = container.read(voiceCheckInStateProvider.notifier);
       await notifier.startRecording();
 
       final state = container.read(voiceCheckInStateProvider);
@@ -81,8 +80,7 @@ void main() {
 
     test('startRecording sets error when permission denied', () async {
       mockDelegate.permissionGranted = false;
-      final notifier =
-          container.read(voiceCheckInStateProvider.notifier);
+      final notifier = container.read(voiceCheckInStateProvider.notifier);
       await notifier.startRecording();
 
       final state = container.read(voiceCheckInStateProvider);
@@ -92,8 +90,7 @@ void main() {
     });
 
     test('stopRecording transitions to stopped state', () async {
-      final notifier =
-          container.read(voiceCheckInStateProvider.notifier);
+      final notifier = container.read(voiceCheckInStateProvider.notifier);
       await notifier.startRecording();
       await notifier.stopRecording();
 
@@ -104,8 +101,7 @@ void main() {
     });
 
     test('cancelRecording resets state and deletes audio', () async {
-      final notifier =
-          container.read(voiceCheckInStateProvider.notifier);
+      final notifier = container.read(voiceCheckInStateProvider.notifier);
       await notifier.startRecording();
       await notifier.cancelRecording();
 
@@ -116,8 +112,7 @@ void main() {
     });
 
     test('resetState clears all state', () async {
-      final notifier =
-          container.read(voiceCheckInStateProvider.notifier);
+      final notifier = container.read(voiceCheckInStateProvider.notifier);
       await notifier.startRecording();
       notifier.resetState();
 
@@ -126,8 +121,7 @@ void main() {
     });
 
     test('recording duration increments while recording', () async {
-      final notifier =
-          container.read(voiceCheckInStateProvider.notifier);
+      final notifier = container.read(voiceCheckInStateProvider.notifier);
       await notifier.startRecording();
 
       // Manually tick the duration (notifier has internal timer)

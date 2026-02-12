@@ -34,13 +34,15 @@ void main() {
         final after = DateTime.now().toUtc();
 
         expect(
-            acknowledgment.acknowledgedAt
-                .isAfter(before.subtract(const Duration(seconds: 1))),
-            isTrue);
+          acknowledgment.acknowledgedAt
+              .isAfter(before.subtract(const Duration(seconds: 1))),
+          isTrue,
+        );
         expect(
-            acknowledgment.acknowledgedAt
-                .isBefore(after.add(const Duration(seconds: 1))),
-            isTrue);
+          acknowledgment.acknowledgedAt
+              .isBefore(after.add(const Duration(seconds: 1))),
+          isTrue,
+        );
       });
 
       test('uses current version', () {

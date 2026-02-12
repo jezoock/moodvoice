@@ -59,13 +59,15 @@ void main() {
         final after = DateTime.now().toUtc();
 
         expect(
-            record.grantedAt.isAfter(before) ||
-                record.grantedAt.isAtSameMomentAs(before),
-            isTrue);
+          record.grantedAt.isAfter(before) ||
+              record.grantedAt.isAtSameMomentAs(before),
+          isTrue,
+        );
         expect(
-            record.grantedAt.isBefore(after) ||
-                record.grantedAt.isAtSameMomentAs(after),
-            isTrue);
+          record.grantedAt.isBefore(after) ||
+              record.grantedAt.isAtSameMomentAs(after),
+          isTrue,
+        );
         expect(record.grantedAt.isUtc, isTrue);
       });
 

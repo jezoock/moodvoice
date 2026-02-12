@@ -34,9 +34,11 @@ void main() {
     });
 
     testWidgets('displays recording duration in MM:SS format', (tester) async {
-      await tester.pumpWidget(buildTestWidget(
-        recordingDuration: const Duration(minutes: 1, seconds: 23),
-      ));
+      await tester.pumpWidget(
+        buildTestWidget(
+          recordingDuration: const Duration(minutes: 1, seconds: 23),
+        ),
+      );
       expect(find.text('1:23'), findsOneWidget);
     });
 
@@ -52,7 +54,7 @@ void main() {
 
     testWidgets('does not show silence message when not detected',
         (tester) async {
-      await tester.pumpWidget(buildTestWidget(silenceDetected: false));
+      await tester.pumpWidget(buildTestWidget());
       expect(find.text('Silence detected — tap to finish'), findsNothing);
     });
 
@@ -63,26 +65,30 @@ void main() {
     });
 
     testWidgets('handles high amplitude', (tester) async {
-      await tester.pumpWidget(buildTestWidget(amplitude: 1.0));
+      await tester.pumpWidget(buildTestWidget(amplitude: 1));
       expect(find.byType(VoiceWaveform), findsOneWidget);
     });
 
     testWidgets('handles zero amplitude', (tester) async {
-      await tester.pumpWidget(buildTestWidget(amplitude: 0.0));
+      await tester.pumpWidget(buildTestWidget());
       expect(find.byType(VoiceWaveform), findsOneWidget);
     });
 
     testWidgets('formats duration with padded seconds', (tester) async {
-      await tester.pumpWidget(buildTestWidget(
-        recordingDuration: const Duration(seconds: 5),
-      ));
+      await tester.pumpWidget(
+        buildTestWidget(
+          recordingDuration: const Duration(seconds: 5),
+        ),
+      );
       expect(find.text('0:05'), findsOneWidget);
     });
 
     testWidgets('formats double-digit minutes', (tester) async {
-      await tester.pumpWidget(buildTestWidget(
-        recordingDuration: const Duration(minutes: 12, seconds: 34),
-      ));
+      await tester.pumpWidget(
+        buildTestWidget(
+          recordingDuration: const Duration(minutes: 12, seconds: 34),
+        ),
+      );
       expect(find.text('12:34'), findsOneWidget);
     });
   });

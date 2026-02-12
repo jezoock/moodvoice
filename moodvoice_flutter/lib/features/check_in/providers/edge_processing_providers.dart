@@ -1,12 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodvoice_flutter/core/database/providers/database_provider.dart';
 import 'package:moodvoice_flutter/features/check_in/data/check_in_repository.dart';
+import 'package:moodvoice_flutter/features/check_in/data/cloud_processing_service.dart';
 import 'package:moodvoice_flutter/features/check_in/data/edge_processing_service.dart';
 import 'package:moodvoice_flutter/features/consent/domain/models/processing_preference.dart';
 import 'package:moodvoice_flutter/features/consent/providers/consent_providers.dart';
-import 'package:moodvoice_flutter/features/guided_check_in/data/voice_processing_service.dart';
 import 'package:moodvoice_flutter/features/guided_check_in/domain/models/check_in_result.dart';
-import 'package:moodvoice_flutter/features/guided_check_in/providers/voice_processing_providers.dart';
 import 'package:moodvoice_flutter/ml/emotion_detector.dart';
 import 'package:moodvoice_flutter/ml/preprocessors/audio_converter.dart';
 import 'package:moodvoice_flutter/ml/preprocessors/audio_preprocessor.dart';
@@ -36,10 +35,10 @@ class _EdgeVoiceProcessor implements VoiceProcessor {
   }
 }
 
-/// Adapter wrapping VoiceProcessingService (mock/cloud) as VoiceProcessor
+/// Adapter wrapping CloudProcessingService as VoiceProcessor (Story 2.3)
 class _CloudVoiceProcessor implements VoiceProcessor {
   _CloudVoiceProcessor(this._service);
-  final VoiceProcessingService _service;
+  final CloudProcessingService _service;
 
   @override
   Future<CheckInResult> processVoice({
@@ -47,11 +46,7 @@ class _CloudVoiceProcessor implements VoiceProcessor {
     required String processingType,
     required int durationMs,
   }) {
-    return _service.processVoice(
-      audioPath: audioPath,
-      processingType: processingType,
-      durationMs: durationMs,
-    );
+    return _service.processAudio(audioPath, durationMs);
   }
 }
 
@@ -100,9 +95,24 @@ final connectivityProvider = Provider<bool>((ref) {
   return true;
 });
 
-/// Provider that routes to edge or cloud processing based on user preference (Story 2.2)
+/// Provider for CloudCheckInApi (Story 2.3, Task 4)
+/// Must be overridden at app startup with ServerpodCloudCheckInApi(client).
+final cloudCheckInApiProvider = Provider<CloudCheckInApi>((ref) {
+  throw UnimplementedError(
+    'cloudCheckInApiProvider must be overridden with a ServerpodCloudCheckInApi',
+  );
+});
+
+/// Provider for CloudProcessingService (Story 2.3, Task 4)
+final cloudProcessingServiceProvider =
+    Provider<CloudProcessingService>((ref) {
+  final api = ref.watch(cloudCheckInApiProvider);
+  return CloudProcessingService(api: api);
+});
+
+/// Provider that routes to edge or cloud processing based on user preference
 /// When preference is edge → uses EdgeProcessingService
-/// When preference is cloud AND online → uses VoiceProcessingService (mock until Story 2.3)
+/// When preference is cloud AND online → uses CloudProcessingService (Story 2.3)
 /// When preference is cloud AND offline → falls back to edge (NFR23)
 /// When preference is null (not set) → defaults to edge for privacy
 final voiceProcessorProvider = Provider<VoiceProcessor>((ref) {
@@ -116,7 +126,7 @@ final voiceProcessorProvider = Provider<VoiceProcessor>((ref) {
   );
 
   if (preference == ProcessingPreference.cloud && isOnline) {
-    final cloudService = ref.watch(voiceProcessingServiceProvider);
+    final cloudService = ref.watch(cloudProcessingServiceProvider);
     return _CloudVoiceProcessor(cloudService);
   }
 

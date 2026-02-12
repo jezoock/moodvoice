@@ -6,6 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:moodvoice_flutter/core/theme/app_colors.dart';
 import 'package:moodvoice_flutter/core/theme/app_typography.dart';
 import 'package:moodvoice_flutter/features/guided_check_in/domain/models/guided_check_in_state.dart';
+import 'package:moodvoice_flutter/features/check_in/domain/models/emotion_confirmation.dart';
+import 'package:moodvoice_flutter/features/check_in/presentation/widgets/emotion_confirmation_card.dart';
+import 'package:moodvoice_flutter/features/check_in/domain/models/baseline_comparison.dart';
+import 'package:moodvoice_flutter/features/check_in/domain/models/tone_theme_data.dart';
 import 'package:moodvoice_flutter/features/guided_check_in/presentation/widgets/readiness_score_display.dart';
 import 'package:moodvoice_flutter/features/guided_check_in/presentation/widgets/tutorial_overlay.dart';
 import 'package:moodvoice_flutter/features/guided_check_in/presentation/widgets/voice_capture_widget.dart';
@@ -174,6 +178,19 @@ class _GuidedCheckInScreenState extends ConsumerState<GuidedCheckInScreen> {
     });
   }
 
+  void _handleConfirmation(EmotionConfirmation confirmation) {
+    final result = _state.checkInResult;
+    if (result == null) return;
+    setState(() {
+      _state = _state.copyWith(
+        checkInResult: result.applyConfirmation(
+          emotion: confirmation.emotion,
+          notes: confirmation.notes,
+        ),
+      );
+    });
+  }
+
   Future<void> _handleAcceptResult() async {
     final result = _state.checkInResult;
     if (result == null) return;
@@ -312,8 +329,26 @@ class _GuidedCheckInScreenState extends ConsumerState<GuidedCheckInScreen> {
             score: result.readinessScore,
             emotionDetected: result.emotionDetected,
             coachResponse: result.coachResponse,
+            secondaryEmotions: result.secondaryEmotions,
+            intensity: result.intensity,
+            confidence: result.confidence,
+            // Story 2.6: Guided check-in is always the first check-in → unknown baseline
+            baselineDirection: BaselineDirection.unknown,
+            baselineDisplayText:
+                'Your first check-ins are building your baseline',
+            // Story 2.7: Guided = first check-in, typically positive → standard tone
+            toneThemeData: ToneThemeData.standard(),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 24),
+
+          // Emotion confirmation card (Story 2.5)
+          EmotionConfirmationCard(
+            detectedEmotion: result.emotionDetected,
+            secondaryEmotions: result.secondaryEmotions,
+            onConfirmed: _handleConfirmation,
+            onSkipped: () {},
+          ),
+          const SizedBox(height: 24),
 
           // Action buttons
           SizedBox(

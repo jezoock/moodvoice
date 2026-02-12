@@ -1,3 +1,4 @@
+import 'package:moodvoice_flutter/features/check_in/data/emotion_mapping.dart';
 import 'package:moodvoice_flutter/features/guided_check_in/domain/models/check_in_result.dart';
 import 'package:moodvoice_flutter/ml/emotion_detector.dart';
 import 'package:moodvoice_flutter/ml/models/emotion_detection_result.dart';
@@ -49,57 +50,25 @@ class EdgeProcessingService {
     EmotionDetectionResult detection,
     int durationMs,
   ) {
-    final score = emotionToScore(detection.primaryEmotion);
-    final toneLevel = _scoreToToneLevel(score);
-    final coachResponse = _generateCoachResponse(
+    final secondaryEmotions = EmotionMapping.extractSecondaryEmotions(
+      detection.allEmotions,
       detection.primaryEmotion,
-      toneLevel,
     );
+    final intensity = EmotionMapping.calculateIntensity(detection.confidence);
 
-    return CheckInResult.now(
-      readinessScore: score,
-      emotionDetected: detection.primaryEmotion,
+    return EmotionMapping.createResult(
+      emotion: detection.primaryEmotion,
       processingType: 'edge',
       durationMs: durationMs,
-      coachResponse: coachResponse,
+      secondaryEmotions: secondaryEmotions,
+      intensity: intensity,
+      confidence: detection.confidence,
     );
   }
 
   /// Map emotion label to readiness score (1-10)
-  /// Matches VoiceProcessingService emotion profiles from Story 1.8
+  /// Delegates to shared EmotionMapping utility.
   static int emotionToScore(String emotion) {
-    return switch (emotion) {
-      'energized' => 9,
-      'content' => 8,
-      'calm' => 7,
-      'focused' => 7,
-      'mixed' => 5,
-      'tired' => 4,
-      'anxious' => 4,
-      'stressed' => 3,
-      'sad' => 2,
-      'overwhelmed' => 1,
-      _ => 5, // default to middle
-    };
-  }
-
-  /// Map score to tone level
-  String _scoreToToneLevel(int score) {
-    if (score >= 6) return 'standard';
-    if (score >= 3) return 'neutral';
-    return 'clinical';
-  }
-
-  /// Generate coach response based on emotion and tone level
-  String _generateCoachResponse(String emotion, String toneLevel) {
-    return switch (toneLevel) {
-      'standard' => "I'm hearing a steady energy in your voice today. "
-          'You seem $emotion and ready to take things on.',
-      'neutral' => 'I noticed some $emotion energy in your voice today. '
-          "It's okay to have complex days.",
-      'clinical' => 'I can hear this is a tough moment. '
-          "Take it one step at a time, and know you don't have to face it alone.",
-      _ => "I'm here and listening.",
-    };
+    return EmotionMapping.emotionToScore(emotion);
   }
 }

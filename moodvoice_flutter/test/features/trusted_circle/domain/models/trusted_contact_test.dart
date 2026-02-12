@@ -19,8 +19,10 @@ void main() {
         expect(contact.name, equals('John Doe'));
         expect(contact.phoneNumber, equals('+15551234567'));
         expect(contact.relationship, equals('Family'));
-        expect(contact.notificationTier,
-            equals(NotificationTier.tier2ImOkayFirst));
+        expect(
+          contact.notificationTier,
+          equals(NotificationTier.tier2ImOkayFirst),
+        );
         expect(contact.createdAt, equals(DateTime.utc(2026, 2, 4, 12)));
       });
     });
@@ -46,8 +48,10 @@ void main() {
           relationship: 'Partner',
         );
 
-        expect(contact.notificationTier,
-            equals(NotificationTier.tier2ImOkayFirst));
+        expect(
+          contact.notificationTier,
+          equals(NotificationTier.tier2ImOkayFirst),
+        );
       });
 
       test('accepts custom notification tier', () {
@@ -59,7 +63,9 @@ void main() {
         );
 
         expect(
-            contact.notificationTier, equals(NotificationTier.tier3AutoNotify));
+          contact.notificationTier,
+          equals(NotificationTier.tier3AutoNotify),
+        );
       });
 
       test('sets createdAt in UTC', () {
@@ -95,7 +101,7 @@ void main() {
           phoneNumber: '+15550000000',
           relationship: 'Family',
           notificationTier: NotificationTier.tier1FrequentCheckIn,
-          createdAt: DateTime.utc(2026, 1),
+          createdAt: DateTime.utc(2026),
         );
       });
 
@@ -180,7 +186,7 @@ void main() {
           phoneNumber: '+15551234567',
           relationship: 'Family',
           notificationTier: NotificationTier.tier2ImOkayFirst,
-          createdAt: DateTime.utc(2026, 1),
+          createdAt: DateTime.utc(2026),
         );
 
         final contact2 = TrustedContact(
@@ -189,7 +195,7 @@ void main() {
           phoneNumber: '+15551234567',
           relationship: 'Family',
           notificationTier: NotificationTier.tier2ImOkayFirst,
-          createdAt: DateTime.utc(2026, 1),
+          createdAt: DateTime.utc(2026),
         );
 
         expect(contact1, equals(contact2));
@@ -310,32 +316,44 @@ void main() {
 
       test('returns error for too short number', () {
         expect(
-            TrustedContactValidation.validatePhoneNumber('123456'), isNotNull);
+          TrustedContactValidation.validatePhoneNumber('123456'),
+          isNotNull,
+        );
       });
 
       test('returns error for letters', () {
-        expect(TrustedContactValidation.validatePhoneNumber('555-CALL'),
-            isNotNull);
+        expect(
+          TrustedContactValidation.validatePhoneNumber('555-CALL'),
+          isNotNull,
+        );
       });
 
       test('returns null for valid E.164 format', () {
-        expect(TrustedContactValidation.validatePhoneNumber('+15551234567'),
-            isNull);
+        expect(
+          TrustedContactValidation.validatePhoneNumber('+15551234567'),
+          isNull,
+        );
       });
 
       test('returns null for valid local format with dashes', () {
-        expect(TrustedContactValidation.validatePhoneNumber('555-123-4567'),
-            isNull);
+        expect(
+          TrustedContactValidation.validatePhoneNumber('555-123-4567'),
+          isNull,
+        );
       });
 
       test('returns null for valid format with parentheses', () {
-        expect(TrustedContactValidation.validatePhoneNumber('(555) 123-4567'),
-            isNull);
+        expect(
+          TrustedContactValidation.validatePhoneNumber('(555) 123-4567'),
+          isNull,
+        );
       });
 
       test('returns null for valid format with dots', () {
-        expect(TrustedContactValidation.validatePhoneNumber('555.123.4567'),
-            isNull);
+        expect(
+          TrustedContactValidation.validatePhoneNumber('555.123.4567'),
+          isNull,
+        );
       });
     });
 

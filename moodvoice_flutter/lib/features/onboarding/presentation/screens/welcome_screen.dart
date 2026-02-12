@@ -9,8 +9,8 @@ import 'package:moodvoice_flutter/core/theme/app_typography.dart';
 /// AC #6: Screen reader compatibility (NFR31)
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({
-    super.key,
     required this.onContinue,
+    super.key,
   });
   final VoidCallback onContinue;
 

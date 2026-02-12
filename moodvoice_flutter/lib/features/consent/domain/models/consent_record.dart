@@ -18,7 +18,6 @@ class ConsentRecord {
     return ConsentRecord(
       preference: preference,
       grantedAt: DateTime.now().toUtc(),
-      version: currentVersion,
     );
   }
 

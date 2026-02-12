@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:moodvoice_flutter/features/onboarding/presentation/screens/voice_analysis_explanation_screen.dart';
 
 void main() {
@@ -35,7 +35,8 @@ void main() {
         await tester.pumpWidget(buildTestWidget());
         expect(
           find.text(
-              "Your voice naturally reveals how you're feeling - the tone, pace, and energy behind your words."),
+            "Your voice naturally reveals how you're feeling - the tone, pace, and energy behind your words.",
+          ),
           findsOneWidget,
         );
       });

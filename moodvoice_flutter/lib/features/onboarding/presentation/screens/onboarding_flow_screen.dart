@@ -13,8 +13,8 @@ import 'package:moodvoice_flutter/features/onboarding/providers/onboarding_provi
 /// AC #7: After completion, user is taken to biometric consent flow
 class OnboardingFlowScreen extends ConsumerStatefulWidget {
   const OnboardingFlowScreen({
-    super.key,
     required this.onComplete,
+    super.key,
   });
   final VoidCallback onComplete;
 

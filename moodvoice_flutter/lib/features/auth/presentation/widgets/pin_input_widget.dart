@@ -7,8 +7,8 @@ import 'package:moodvoice_flutter/core/theme/app_colors.dart';
 /// AC #6: All touch targets are minimum 48x48dp
 class PinInputWidget extends StatefulWidget {
   const PinInputWidget({
-    super.key,
     required this.onPinComplete,
+    super.key,
     this.onPinChanged,
     this.errorMessage,
     this.obscureText = true,

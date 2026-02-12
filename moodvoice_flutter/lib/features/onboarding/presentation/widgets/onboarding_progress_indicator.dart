@@ -8,9 +8,9 @@ import 'package:moodvoice_flutter/features/onboarding/domain/models/onboarding_s
 /// AC #6: Accessible - announces current step to screen readers
 class OnboardingProgressIndicator extends StatelessWidget {
   const OnboardingProgressIndicator({
-    super.key,
     required this.currentStep,
     required this.completedSteps,
+    super.key,
   });
   final OnboardingStep currentStep;
   final Set<OnboardingStep> completedSteps;

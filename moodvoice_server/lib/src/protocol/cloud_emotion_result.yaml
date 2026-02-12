@@ -1,0 +1,16 @@
+### Result of cloud-based emotion detection from voice analysis.
+class: CloudEmotionResult
+
+fields:
+  ### The primary detected emotion (e.g., 'calm', 'energized', 'stressed').
+  primaryEmotion: String
+  ### Confidence score for the primary emotion (0.0 to 1.0).
+  confidence: double
+  ### All detected emotions with their confidence scores.
+  allEmotions: Map<String, double>
+  ### Server-side processing time in milliseconds.
+  processingTimeMs: int
+  ### Secondary emotion labels with confidence > 50% (Story 2.4).
+  secondaryEmotions: List<String>
+  ### Emotional intensity: 'mild', 'moderate', or 'strong' (Story 2.4).
+  intensity: String

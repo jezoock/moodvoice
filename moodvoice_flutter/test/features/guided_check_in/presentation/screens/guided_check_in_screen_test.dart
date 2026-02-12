@@ -3,10 +3,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:moodvoice_flutter/core/theme/app_colors.dart';
+import 'package:moodvoice_flutter/features/check_in/domain/models/baseline_comparison.dart';
 import 'package:moodvoice_flutter/features/consent/providers/consent_providers.dart';
 import 'package:moodvoice_flutter/features/guided_check_in/data/voice_processing_service.dart';
 import 'package:moodvoice_flutter/features/guided_check_in/presentation/screens/guided_check_in_screen.dart';
-import 'package:moodvoice_flutter/features/guided_check_in/providers/voice_capture_providers.dart';
+import 'package:moodvoice_flutter/features/guided_check_in/presentation/widgets/readiness_score_display.dart';
 import 'package:moodvoice_flutter/features/guided_check_in/providers/voice_processing_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -161,6 +163,109 @@ void main() {
         await tester.pump();
 
         expect(find.byType(SafeArea), findsWidgets);
+      });
+    });
+
+    // Story 2.6 — Baseline always unknown in guided check-in
+    group('baseline in results (Story 2.6)', () {
+      // Test the ReadinessScoreDisplay directly with the baseline params
+      // that GuidedCheckInScreen passes (since navigating through the full
+      // guided check-in flow is complex with mock voice capture)
+      testWidgets('ReadinessScoreDisplay shows unknown baseline text',
+          (tester) async {
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            backgroundColor: AppColors.background,
+            body: const SingleChildScrollView(
+              child: ReadinessScoreDisplay(
+                score: 7,
+                emotionDetected: 'calm',
+                coachResponse: 'Grounded today.',
+                baselineDirection: BaselineDirection.unknown,
+                baselineDisplayText:
+                    'Your first check-ins are building your baseline',
+              ),
+            ),
+          ),
+        ));
+
+        expect(
+          find.text('Your first check-ins are building your baseline'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('ReadinessScoreDisplay unknown baseline uses tertiary color',
+          (tester) async {
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            backgroundColor: AppColors.background,
+            body: const SingleChildScrollView(
+              child: ReadinessScoreDisplay(
+                score: 7,
+                emotionDetected: 'calm',
+                coachResponse: 'Grounded.',
+                baselineDirection: BaselineDirection.unknown,
+                baselineDisplayText:
+                    'Your first check-ins are building your baseline',
+              ),
+            ),
+          ),
+        ));
+
+        final text = tester.widget<Text>(
+          find.text('Your first check-ins are building your baseline'),
+        );
+        expect(text.style?.color, equals(AppColors.textTertiary));
+      });
+
+      testWidgets('ReadinessScoreDisplay unknown baseline shows neutral dot',
+          (tester) async {
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            backgroundColor: AppColors.background,
+            body: const SingleChildScrollView(
+              child: ReadinessScoreDisplay(
+                score: 7,
+                emotionDetected: 'calm',
+                coachResponse: 'Grounded.',
+                baselineDirection: BaselineDirection.unknown,
+                baselineDisplayText:
+                    'Your first check-ins are building your baseline',
+              ),
+            ),
+          ),
+        ));
+
+        // No arrows for unknown
+        expect(find.byIcon(Icons.arrow_upward), findsNothing);
+        expect(find.byIcon(Icons.arrow_downward), findsNothing);
+      });
+
+      testWidgets('ReadinessScoreDisplay has accessible baseline label',
+          (tester) async {
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            backgroundColor: AppColors.background,
+            body: const SingleChildScrollView(
+              child: ReadinessScoreDisplay(
+                score: 7,
+                emotionDetected: 'calm',
+                coachResponse: 'Grounded.',
+                baselineDirection: BaselineDirection.unknown,
+                baselineDisplayText:
+                    'Your first check-ins are building your baseline',
+              ),
+            ),
+          ),
+        ));
+
+        expect(
+          find.bySemanticsLabel(
+            'Readiness score: 7 out of 10, Your first check-ins are building your baseline',
+          ),
+          findsOneWidget,
+        );
       });
     });
   });

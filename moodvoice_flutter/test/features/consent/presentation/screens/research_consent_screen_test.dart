@@ -70,7 +70,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-            find.textContaining('Emotion detection accuracy'), findsOneWidget);
+          find.textContaining('Emotion detection accuracy'),
+          findsOneWidget,
+        );
       });
 
       testWidgets('displays usage patterns item', (tester) async {

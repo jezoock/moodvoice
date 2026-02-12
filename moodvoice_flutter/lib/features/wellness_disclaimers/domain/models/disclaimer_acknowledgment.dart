@@ -13,7 +13,6 @@ class DisclaimerAcknowledgment {
   factory DisclaimerAcknowledgment.now() {
     return DisclaimerAcknowledgment(
       acknowledgedAt: DateTime.now().toUtc(),
-      version: currentVersion,
     );
   }
 
