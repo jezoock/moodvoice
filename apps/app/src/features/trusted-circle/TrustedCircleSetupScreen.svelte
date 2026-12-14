@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { t } from '../../lib/i18n/index.svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import {
     getTrustedContacts,
@@ -11,7 +12,7 @@
   let contacts = $state<TrustedContact[]>([]);
   let name = $state('');
   let phone = $state('');
-  let relationship = $state('Friend');
+  let relationship = $state(t('tc.defaultRelation'));
   let tier = $state<TrustedContact['notificationTier']>('crisis_only');
   let error = $state('');
   let saving = $state(false);
@@ -30,11 +31,11 @@
     const trimmedName = name.trim();
     const trimmedPhone = phone.trim();
     if (!trimmedName || !trimmedPhone) {
-      error = 'Please enter both a name and a phone number.';
+      error = t('tc.errorRequired');
       return;
     }
     if (contacts.length >= 5) {
-      error = 'You can add up to 5 trusted contacts.';
+      error = t('tc.errorMax');
       return;
     }
     contacts = [
@@ -43,7 +44,7 @@
         id: crypto.randomUUID(),
         name: trimmedName,
         phone: trimmedPhone,
-        relationship: relationship.trim() || 'Trusted Contact',
+        relationship: relationship.trim() || t('tc.defaultRelation'),
         notificationTier: tier,
       },
     ];
@@ -81,62 +82,61 @@
 
 <section class="mv-flow-card mv-surface" aria-labelledby="tc-heading">
   <header class="mv-flow-header">
-    <ds-badge type="info">Step 4 · Safety Net (Encrypted Separate Key)</ds-badge>
-    <h1 id="tc-heading">Set up your Trusted Circle</h1>
-    <p class="mv-muted">
-      Optional, up to 5 people who care about you. Contacts are encrypted with a dedicated key
-      isolated from your check-ins. They are never contacted without an "I'm Okay" prompt first.
-    </p>
+    <ds-badge type="info">{t('tc.badge')}</ds-badge>
+    <h1 id="tc-heading">{t('tc.title')}</h1>
+    <p class="mv-muted">{t('tc.desc')}</p>
   </header>
 
   <form class="mv-form" onsubmit={addContact}>
     <div class="mv-form-row">
       <label class="mv-field">
-        <span>Name</span>
+        <span>{t('tc.name')}</span>
         <input type="text" placeholder="Maya" bind:value={name} />
       </label>
       <label class="mv-field">
-        <span>Phone number</span>
+        <span>{t('tc.phone')}</span>
         <input type="tel" placeholder="+33 6 12 34 56 78" bind:value={phone} />
       </label>
     </div>
 
     <div class="mv-form-row">
       <label class="mv-field">
-        <span>Relationship</span>
-        <input type="text" placeholder="Sister, Partner, Friend" bind:value={relationship} />
+        <span>{t('tc.relationship')}</span>
+        <input type="text" placeholder={t('tc.relationshipPlaceholder')} bind:value={relationship} />
       </label>
       <label class="mv-field">
-        <span>Alert tier</span>
+        <span>{t('tc.alertTier')}</span>
         <select bind:value={tier}>
-          <option value="crisis_only">Crisis escalation only</option>
-          <option value="elevated_concern">Sustained low readiness</option>
-          <option value="all_alerts">All safety check-ins</option>
+          <option value="crisis_only">{t('tc.tier.crisis_only')}</option>
+          <option value="elevated_concern">{t('tc.tier.elevated_concern')}</option>
+          <option value="all_alerts">{t('tc.tier.all_alerts')}</option>
         </select>
       </label>
     </div>
 
     <button type="submit" class="mv-btn mv-touch-target" disabled={contacts.length >= 5}>
-      Add Contact ({contacts.length}/5)
+      {t('tc.addContact', { count: contacts.length })}
     </button>
   </form>
 
   {#if contacts.length > 0}
-    <ul class="mv-contact-list" aria-label="Configured trusted contacts">
+    <ul class="mv-contact-list" aria-label={t('tc.listAria')}>
       {#each contacts as contact (contact.id)}
         <li class="mv-contact-item mv-card">
           <div>
             <strong>{contact.name}</strong>
             <span class="mv-muted"> · {contact.relationship}</span>
-            <div class="mv-muted">{contact.phone} · {contact.notificationTier.replaceAll('_', ' ')}</div>
+            <div class="mv-muted">
+              {contact.phone} · {t(`tc.tier.${contact.notificationTier}`)}
+            </div>
           </div>
           <button
             type="button"
             class="mv-btn mv-touch-target"
-            aria-label={`Remove ${contact.name}`}
+            aria-label={t('tc.removeAria', { name: contact.name })}
             onclick={() => removeContact(contact.id)}
           >
-            Remove
+            {t('app.remove')}
           </button>
         </li>
       {/each}
@@ -149,7 +149,7 @@
 
   <footer class="mv-flow-actions">
     <button type="button" class="mv-btn mv-touch-target" disabled={saving} onclick={skip}>
-      Skip for Now
+      {t('tc.skip')}
     </button>
     <button
       type="button"
@@ -157,7 +157,7 @@
       disabled={contacts.length === 0 || saving}
       onclick={saveAndContinue}
     >
-      {saving ? 'Encrypting…' : 'Save Trusted Circle'}
+      {saving ? t('tc.saving') : t('tc.save')}
     </button>
   </footer>
 </section>

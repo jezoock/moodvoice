@@ -6,10 +6,12 @@
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { BreathingPattern, BreathingPhase } from "./components/breathing-pacer/breathing-pacer";
+import { MvLocale } from "./utils/i18n";
 import { ToneLevel } from "./components/coach-card/coach-card";
 import { TimelinePoint } from "./components/pattern-timeline/pattern-timeline";
 import { VoiceOrbState } from "./components/voice-orb/voice-orb";
 export { BreathingPattern, BreathingPhase } from "./components/breathing-pacer/breathing-pacer";
+export { MvLocale } from "./utils/i18n";
 export { ToneLevel } from "./components/coach-card/coach-card";
 export { TimelinePoint } from "./components/pattern-timeline/pattern-timeline";
 export { VoiceOrbState } from "./components/voice-orb/voice-orb";
@@ -20,6 +22,11 @@ export namespace Components {
      * Respects `prefers-reduced-motion` while remaining clear via numeric countdown & live region.
      */
     interface MvBreathingPacer {
+        /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale": MvLocale;
         /**
           * Breathing rhythm pattern: 'box' | '4-7-8' | 'calm'.
           * @default 'calm'
@@ -41,6 +48,11 @@ export namespace Components {
           * @default ''
          */
         "emotion": string;
+        /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale": MvLocale;
         /**
           * Coach reflection message ("I'm hearing...").
           * @default ''
@@ -79,9 +91,14 @@ export namespace Components {
         "elevated": boolean;
         /**
           * Button text shown alongside the calm lifeline icon.
-          * @default 'Support & Crisis Resources'
+          * @default ''
          */
         "label": string;
+        /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale": MvLocale;
     }
     /**
      * Light-DOM narrative Readiness Score trend timeline (Epic 3 / Stories 3.1, 3.2, 3.5).
@@ -96,9 +113,14 @@ export namespace Components {
         "baseline": number | null;
         /**
           * Narrative headline summarizing the timeframe.
-          * @default 'Readiness Trend'
+          * @default ''
          */
         "heading": string;
+        /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale": MvLocale;
         /**
           * Chronological array of check-in data points (oldest to newest).
           * @default []
@@ -122,7 +144,7 @@ export namespace Components {
         "error": string;
         /**
           * Optional heading/instruction label read by screen readers.
-          * @default 'Enter your PIN'
+          * @default ''
          */
         "label": string;
         /**
@@ -130,6 +152,11 @@ export namespace Components {
           * @default 6
          */
         "length": number;
+        /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale": MvLocale;
         /**
           * Increment this counter from parent to clear the current PIN buffer.
           * @default 0
@@ -148,9 +175,14 @@ export namespace Components {
         "baseline": number | null;
         /**
           * Optional label above or below the numeric score.
-          * @default 'Readiness Score'
+          * @default ''
          */
         "label": string;
+        /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale": MvLocale;
         /**
           * Readiness score from 1 to 10, or null when no check-in exists yet.
           * @default null
@@ -183,6 +215,11 @@ export namespace Components {
          */
         "disabled": boolean;
         /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale": MvLocale;
+        /**
           * Diameter in px (64 compact, 80 standard, 96 large).
           * @default 84
          */
@@ -213,6 +250,11 @@ export namespace Components {
           * @default []
          */
         "levels": number[];
+        /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale": MvLocale;
         /**
           * Whether voice analysis is currently processing.
           * @default false
@@ -399,6 +441,11 @@ declare namespace LocalJSX {
      */
     interface MvBreathingPacer {
         /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale"?: MvLocale;
+        /**
           * Emitted when the user completes all target cycles.
          */
         "onBreathingComplete"?: (event: MvBreathingPacerCustomEvent<{ cycles: number; pattern: BreathingPattern }>) => void;
@@ -427,6 +474,11 @@ declare namespace LocalJSX {
           * @default ''
          */
         "emotion"?: string;
+        /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale"?: MvLocale;
         /**
           * Coach reflection message ("I'm hearing...").
           * @default ''
@@ -465,9 +517,14 @@ declare namespace LocalJSX {
         "elevated"?: boolean;
         /**
           * Button text shown alongside the calm lifeline icon.
-          * @default 'Support & Crisis Resources'
+          * @default ''
          */
         "label"?: string;
+        /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale"?: MvLocale;
         /**
           * Emitted when the user taps the crisis resource trigger.
          */
@@ -486,9 +543,14 @@ declare namespace LocalJSX {
         "baseline"?: number | null;
         /**
           * Narrative headline summarizing the timeframe.
-          * @default 'Readiness Trend'
+          * @default ''
          */
         "heading"?: string;
+        /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale"?: MvLocale;
         /**
           * Emits the selected point id when a user clicks or presses Enter on a bar.
          */
@@ -516,7 +578,7 @@ declare namespace LocalJSX {
         "error"?: string;
         /**
           * Optional heading/instruction label read by screen readers.
-          * @default 'Enter your PIN'
+          * @default ''
          */
         "label"?: string;
         /**
@@ -524,6 +586,11 @@ declare namespace LocalJSX {
           * @default 6
          */
         "length"?: number;
+        /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale"?: MvLocale;
         /**
           * Emitted whenever the entered digit string changes.
          */
@@ -550,9 +617,14 @@ declare namespace LocalJSX {
         "baseline"?: number | null;
         /**
           * Optional label above or below the numeric score.
-          * @default 'Readiness Score'
+          * @default ''
          */
         "label"?: string;
+        /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale"?: MvLocale;
         /**
           * Readiness score from 1 to 10, or null when no check-in exists yet.
           * @default null
@@ -584,6 +656,11 @@ declare namespace LocalJSX {
           * @default false
          */
         "disabled"?: boolean;
+        /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale"?: MvLocale;
         /**
           * Emitted when the user activates the voice orb.
          */
@@ -620,6 +697,11 @@ declare namespace LocalJSX {
          */
         "levels"?: number[];
         /**
+          * UI locale ('en' | 'fr').
+          * @default 'en'
+         */
+        "locale"?: MvLocale;
+        /**
           * Whether voice analysis is currently processing.
           * @default false
          */
@@ -629,6 +711,7 @@ declare namespace LocalJSX {
     interface MvBreathingPacerAttributes {
         "pattern": BreathingPattern;
         "targetCycles": number;
+        "locale": MvLocale;
     }
     interface MvCoachCardAttributes {
         "emotion": string;
@@ -636,19 +719,23 @@ declare namespace LocalJSX {
         "message": string;
         "processingType": 'edge' | 'cloud';
         "secondary": string;
+        "locale": MvLocale;
     }
     interface MvCrisisDockAttributes {
         "elevated": boolean;
         "label": string;
         "compact": boolean;
+        "locale": MvLocale;
     }
     interface MvPatternTimelineAttributes {
         "baseline": number | null;
         "heading": string;
+        "locale": MvLocale;
     }
     interface MvPinPadAttributes {
         "length": number;
         "label": string;
+        "locale": MvLocale;
         "error": string;
         "disabled": boolean;
         "resetToken": number;
@@ -658,6 +745,7 @@ declare namespace LocalJSX {
         "baseline": number | null;
         "label": string;
         "size": number;
+        "locale": MvLocale;
     }
     interface MvVoiceOrbAttributes {
         "state": VoiceOrbState;
@@ -665,11 +753,13 @@ declare namespace LocalJSX {
         "size": number;
         "disabled": boolean;
         "caption": string;
+        "locale": MvLocale;
     }
     interface MvVoiceWaveformAttributes {
         "active": boolean;
         "processing": boolean;
         "bars": number;
+        "locale": MvLocale;
     }
 
     interface IntrinsicElements {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { WebAudioMicRecorder } from '../../lib/audio/webRecorder';
+  import { emotionLabel, i18n, intensityLabel, t } from '../../lib/i18n/index.svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import {
     ALL_EMOTIONS,
@@ -220,28 +221,27 @@
   <header class="mv-flow-header">
     <div class="mv-button-row">
       <ds-badge type="info">
-        {isFirstCheckIn ? 'Step 6 · Guided First Check-In' : 'Voice Check-In'}
+        {isFirstCheckIn ? t('checkin.stepFirst') : t('checkin.stepNormal')}
       </ds-badge>
       <ds-badge type="info">
-        {appStore.boot?.processingPreference === 'cloud' ? 'Cloud Mode' : 'On-Device Mode'}
+        {appStore.boot?.processingPreference === 'cloud'
+          ? t('checkin.modeCloud')
+          : t('checkin.modeEdge')}
       </ds-badge>
     </div>
 
     <h1 id="checkin-heading">
       {#if phase === 'results'}
-        Here's what I heard
+        {t('checkin.titleResults')}
       {:else if phase === 'network_error'}
-        Cloud server unreachable
+        {t('checkin.titleError')}
       {:else}
-        Talk naturally about how you feel
+        {t('checkin.titleCapture')}
       {/if}
     </h1>
 
     {#if phase === 'idle' || phase === 'recording'}
-      <p class="mv-muted">
-        No structured prompts, no countdown pressure. Tap once to speak naturally and tap again when
-        you're finished.
-      </p>
+      <p class="mv-muted">{t('checkin.descCapture')}</p>
     {/if}
   </header>
 
@@ -251,20 +251,17 @@
 
   {#if phase === 'network_error'}
     <div class="mv-card mv-confirm-box">
-      <p class="mv-muted">
-        Couldn't reach the MoodVoice cloud analyzer. Your voice buffer is still safely held in RAM
-        (&lt; 60s) — you can retry or analyze privately on-device without re-recording.
-      </p>
+      <p class="mv-muted">{t('checkin.networkDesc')}</p>
       <div class="mv-flow-actions">
         <button type="button" class="mv-btn mv-touch-target" onclick={retryCloud}>
-          Retry Cloud
+          {t('checkin.retryCloud')}
         </button>
         <button
           type="button"
           class="mv-btn mv-btn--primary mv-touch-target"
           onclick={fallbackToEdge}
         >
-          Analyze On-Device Instead
+          {t('checkin.fallbackEdge')}
         </button>
       </div>
     </div>
@@ -272,68 +269,70 @@
     <div class="mv-capture-stage">
       <mv-voice-waveform
         {levels}
+        locale={i18n.locale}
         active={phase === 'recording'}
         processing={phase === 'processing'}
       ></mv-voice-waveform>
 
       <mv-voice-orb
         state={phase}
+        locale={i18n.locale}
         amplitude={levels.at(-1) ?? 0}
         size={92}
         caption={phase === 'recording'
           ? captureMode === 'native'
-            ? 'Listening via native mic… tap to finish'
+            ? t('checkin.captionNative')
             : captureMode === 'web'
-              ? 'Listening via microphone… tap to finish'
-              : 'Guided check-in active… tap to finish'
+              ? t('checkin.captionWeb')
+              : t('checkin.captionPreview')
           : undefined}
         onorbToggle={handleOrbToggle}
       ></mv-voice-orb>
 
       {#if phase === 'recording' && silenceDetected}
-        <ds-alert type="info" live>
-          It's quiet on the mic — take your time, or tap Stop when you're ready.
-        </ds-alert>
+        <ds-alert type="info" live>{t('checkin.silence')}</ds-alert>
       {/if}
 
       {#if phase === 'recording'}
         <button type="button" class="mv-btn mv-touch-target" onclick={cancelCapture}>
-          Cancel & Discard Audio
+          {t('checkin.cancelDiscard')}
         </button>
       {/if}
     </div>
   {:else if submission}
     <div class="mv-results-stage">
       {#if submission.usedEdgeFallback}
-        <ds-alert type="info">
-          Analyzed privately on-device after cloud connection failed. Audio buffer wiped.
-        </ds-alert>
+        <ds-alert type="info">{t('checkin.fallbackBanner')}</ds-alert>
       {/if}
 
       <mv-readiness-ring
         score={submission.record.readinessScore}
         baseline={submission.baseline.baselineAverage}
+        locale={i18n.locale}
         size={210}
       ></mv-readiness-ring>
 
       <div class="mv-button-row">
-        <ds-badge type="info">Intensity: {submission.record.intensity}</ds-badge>
         <ds-badge type="info">
-          Confidence: {Math.round(submission.record.confidence * 100)}%
+          {t('checkin.intensity', { value: intensityLabel(submission.record.intensity) })}
+        </ds-badge>
+        <ds-badge type="info">
+          {t('checkin.confidence', { pct: Math.round(submission.record.confidence * 100) })}
         </ds-badge>
       </div>
 
       <mv-coach-card
-        emotion={selectedEmotion}
+        emotion={emotionLabel(selectedEmotion)}
         tone={submission.record.toneLevel}
+        locale={i18n.locale}
         message={submission.record.coachResponse}
         processing-type={submission.record.processingType}
-        secondary={submission.record.secondaryEmotions.join(', ')}
+        secondary={submission.record.secondaryEmotions.map(emotionLabel).join(', ')}
       ></mv-coach-card>
 
       <div class="mv-card mv-confirm-box">
-        <h2>Does that feel accurate?</h2>
-        <div class="mv-chip-grid" role="radiogroup" aria-label="Confirm or adjust detected emotion">
+        <h2>{t('checkin.confirmHeading')}</h2>
+        <div class="mv-chip-grid" role="radiogroup" aria-label={t('checkin.confirmAria')}>
           {#each ALL_EMOTIONS as emo}
             <button
               type="button"
@@ -346,27 +345,27 @@
                 confirmed = false;
               }}
             >
-              {emo}
+              {emotionLabel(emo)}
             </button>
           {/each}
         </div>
 
         <label class="mv-field">
-          <span>Optional short note (max 200 chars)</span>
+          <span>{t('checkin.noteLabel')}</span>
           <input
             type="text"
             maxlength={200}
-            placeholder="e.g., Big presentation this afternoon"
+            placeholder={t('checkin.notePlaceholder')}
             bind:value={notes}
           />
         </label>
 
         <div class="mv-flow-actions">
           <button type="button" class="mv-btn mv-touch-target" onclick={handleConfirm}>
-            {confirmed ? 'Saved ✓' : 'Confirm Read'}
+            {confirmed ? t('checkin.saved') : t('checkin.confirmBtn')}
           </button>
           <button type="button" class="mv-btn mv-btn--primary mv-touch-target" onclick={finish}>
-            Go to Dashboard
+            {t('checkin.goDashboard')}
           </button>
         </div>
       </div>
@@ -375,7 +374,9 @@
 
   {#if !isFirstCheckIn && phase !== 'results'}
     <footer class="mv-flow-actions">
-      <button type="button" class="mv-btn mv-touch-target" onclick={finish}>Back to Home</button>
+      <button type="button" class="mv-btn mv-touch-target" onclick={finish}>
+        {t('checkin.backHome')}
+      </button>
       <span></span>
     </footer>
   {/if}

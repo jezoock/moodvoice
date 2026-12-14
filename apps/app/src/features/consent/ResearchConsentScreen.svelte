@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../../lib/i18n/index.svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import { saveResearchConsent } from '../../lib/tauri/client';
 
@@ -21,18 +22,15 @@
 
 <section class="mv-flow-card mv-surface" aria-labelledby="research-heading">
   <header class="mv-flow-header">
-    <ds-badge type="info">Step 3 · Optional Research Contribution</ds-badge>
-    <h1 id="research-heading">Help improve emotional recognition?</h1>
-    <p class="mv-muted">
-      Completely optional. Choosing to opt out has zero impact on MoodVoice features or accuracy for
-      your personal baseline.
-    </p>
+    <ds-badge type="info">{t('research.badge')}</ds-badge>
+    <h1 id="research-heading">{t('research.title')}</h1>
+    <p class="mv-muted">{t('research.desc')}</p>
   </header>
 
   <ul class="mv-bullet-list">
-    <li>Only anonymized aggregate acoustic metrics & corrected emotion labels — never raw audio or PII</li>
-    <li>Used solely to improve voice accuracy across accents and speech diversity</li>
-    <li>Withdraw anytime from Data & Privacy settings</li>
+    <li>{t('research.p1')}</li>
+    <li>{t('research.p2')}</li>
+    <li>{t('research.p3')}</li>
   </ul>
 
   {#if error}
@@ -46,7 +44,7 @@
       disabled={saving}
       onclick={() => choose(false)}
     >
-      No Thanks, Keep Private
+      {t('research.decline')}
     </button>
     <button
       type="button"
@@ -54,7 +52,7 @@
       disabled={saving}
       onclick={() => choose(true)}
     >
-      Opt In (Anonymized)
+      {t('research.accept')}
     </button>
   </footer>
 </section>

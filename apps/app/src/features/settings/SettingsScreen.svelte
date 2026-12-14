@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { i18n, t, toneLabel } from '../../lib/i18n/index.svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import {
     cloudLogin,
@@ -139,7 +140,10 @@
     a.download = bundle.filename;
     a.click();
     URL.revokeObjectURL(url);
-    feedback = `Exported ${bundle.filename} (${bundle.content.length} bytes). Raw voice audio is never stored or exported.`;
+    feedback = t('settings.exportedMsg', {
+      filename: bundle.filename,
+      bytes: bundle.content.length,
+    });
   }
 
   async function handleDeleteAll() {
@@ -164,14 +168,11 @@
   <header class="mv-surface mv-card">
     <div class="mv-section-header">
       <div>
-        <h1 id="settings-heading">Data Ownership, Privacy &amp; Sync</h1>
-        <p class="mv-muted">
-          You own 100% of your emotional data. Export, change consent, inspect audit logs, sync
-          across devices, or erase everything at any time.
-        </p>
+        <h1 id="settings-heading">{t('settings.title')}</h1>
+        <p class="mv-muted">{t('settings.desc')}</p>
       </div>
       <ds-badge type={appStore.isOffline ? 'warning' : 'success'}>
-        {appStore.isOffline ? 'Offline' : 'Cloud Reachable'}
+        {appStore.isOffline ? t('settings.offlineBadge') : t('settings.onlineBadge')}
       </ds-badge>
     </div>
   </header>
@@ -186,24 +187,24 @@
   {#if summary}
     <section class="mv-card" aria-labelledby="data-dashboard-heading">
       <div class="mv-section-header">
-        <h2 id="data-dashboard-heading">Your Vault Snapshot</h2>
+        <h2 id="data-dashboard-heading">{t('settings.vaultHeading')}</h2>
         <ds-badge type="success">SQLCipher AES-256</ds-badge>
       </div>
       <div class="mv-stat-grid">
         <div class="mv-stat-tile">
-          <span class="mv-muted">Voice Check-Ins</span>
+          <span class="mv-muted">{t('settings.statCheckIns')}</span>
           <strong>{summary.totalCheckIns}</strong>
         </div>
         <div class="mv-stat-tile">
-          <span class="mv-muted">Consent Records</span>
+          <span class="mv-muted">{t('settings.statConsents')}</span>
           <strong>{summary.totalConsents}</strong>
         </div>
         <div class="mv-stat-tile">
-          <span class="mv-muted">Trusted Contacts</span>
+          <span class="mv-muted">{t('settings.statTrusted')}</span>
           <strong>{summary.trustedContactsCount} / 5</strong>
         </div>
         <div class="mv-stat-tile">
-          <span class="mv-muted">Crisis Audit (90d)</span>
+          <span class="mv-muted">{t('settings.statAudit')}</span>
           <strong>{summary.crisisAuditCount}</strong>
         </div>
       </div>
@@ -214,23 +215,45 @@
           class="mv-btn mv-touch-target"
           onclick={() => appStore.navigate('/crisis')}
         >
-          Manage Trusted Circle ({summary.trustedContactsCount})
+          {t('settings.manageTrusted', { count: summary.trustedContactsCount })}
         </button>
       </div>
     </section>
 
     <section class="mv-card" aria-labelledby="preferences-heading">
-      <h2 id="preferences-heading">Tone &amp; Processing Controls</h2>
+      <h2 id="preferences-heading">{t('settings.prefsHeading')}</h2>
 
       <div class="mv-pref-row">
         <div>
-          <strong>Communication Tone Preference (Story 3.9)</strong>
-          <p class="mv-muted">
-            Auto adapts tone to your Readiness Score. Crisis safety escalation always activates
-            Clinical clarity when needed.
-          </p>
+          <strong>{t('settings.langTitle')}</strong>
+          <p class="mv-muted">{t('settings.langDesc')}</p>
         </div>
-        <div class="mv-controls" role="group" aria-label="Tone preference">
+        <div class="mv-controls" role="group" aria-label={t('settings.langTitle')}>
+          <button
+            type="button"
+            class="mv-btn mv-touch-target"
+            class:mv-btn--active={i18n.locale === 'fr'}
+            onclick={() => i18n.setLocale('fr')}
+          >
+            Français
+          </button>
+          <button
+            type="button"
+            class="mv-btn mv-touch-target"
+            class:mv-btn--active={i18n.locale === 'en'}
+            onclick={() => i18n.setLocale('en')}
+          >
+            English
+          </button>
+        </div>
+      </div>
+
+      <div class="mv-pref-row">
+        <div>
+          <strong>{t('settings.toneTitle')}</strong>
+          <p class="mv-muted">{t('settings.toneDesc')}</p>
+        </div>
+        <div class="mv-controls" role="group" aria-label={t('settings.toneTitle')}>
           {#each ['auto', 'standard', 'neutral', 'clinical'] as pref}
             <button
               type="button"
@@ -238,7 +261,7 @@
               class:mv-btn--active={summary.tonePreference === pref}
               onclick={() => handleTonePrefChange(pref as TonePreference)}
             >
-              {pref}
+              {toneLabel(pref as TonePreference)}
             </button>
           {/each}
         </div>
@@ -246,20 +269,17 @@
 
       <div class="mv-pref-row">
         <div>
-          <strong>Voice Analysis Processing Mode (Story 5.4 / BIPA)</strong>
-          <p class="mv-muted">
-            Edge keeps audio 100% on-device. Cloud uses encrypted RAM-only analysis with zero-loss
-            Edge fallback.
-          </p>
+          <strong>{t('settings.processingTitle')}</strong>
+          <p class="mv-muted">{t('settings.processingDesc')}</p>
         </div>
-        <div class="mv-controls" role="group" aria-label="Processing mode">
+        <div class="mv-controls" role="group" aria-label={t('settings.processingTitle')}>
           <button
             type="button"
             class="mv-btn mv-touch-target"
             class:mv-btn--active={summary.processingPreference === 'edge'}
             onclick={() => handleProcessingPrefChange('edge')}
           >
-            Edge (On-Device)
+            {t('settings.edgeBtn')}
           </button>
           <button
             type="button"
@@ -267,17 +287,17 @@
             class:mv-btn--active={summary.processingPreference === 'cloud'}
             onclick={() => handleProcessingPrefChange('cloud')}
           >
-            Cloud (RAM-Only)
+            {t('settings.cloudBtn')}
           </button>
         </div>
       </div>
 
       <div class="mv-pref-row">
         <div>
-          <strong>Anonymized Research Contribution (Story 5.5)</strong>
+          <strong>{t('settings.researchTitle')}</strong>
           <p class="mv-muted">
-            Current status:
-            <strong>{summary.researchOptedIn ? 'Opted In (Zero PII)' : 'Opted Out'}</strong>
+            {t('settings.researchStatus')}
+            <strong>{summary.researchOptedIn ? t('settings.researchIn') : t('settings.researchOut')}</strong>
           </p>
         </div>
         <div class="mv-controls">
@@ -286,36 +306,33 @@
             class="mv-btn mv-touch-target"
             onclick={() => handleResearchToggle(!summary!.researchOptedIn)}
           >
-            {summary.researchOptedIn ? 'Withdraw Research Consent' : 'Opt In to Research'}
+            {summary.researchOptedIn ? t('settings.researchWithdraw') : t('settings.researchOptIn')}
           </button>
         </div>
       </div>
     </section>
 
     <section class="mv-card" aria-labelledby="export-heading">
-      <h2 id="export-heading">Portable Data Export (Story 5.2)</h2>
-      <p class="mv-muted">
-        Download your check-ins, insights, and consent history anytime. Raw voice audio is never
-        stored (NFR10).
-      </p>
+      <h2 id="export-heading">{t('settings.exportHeading')}</h2>
+      <p class="mv-muted">{t('settings.exportDesc')}</p>
       <div class="mv-button-row">
         <button type="button" class="mv-btn mv-touch-target" onclick={() => handleExport('csv')}>
-          Export CSV
+          {t('settings.exportCsv')}
         </button>
         <button type="button" class="mv-btn mv-touch-target" onclick={() => handleExport('json')}>
-          Export JSON
+          {t('settings.exportJson')}
         </button>
         <button
           type="button"
           class="mv-btn mv-btn--primary mv-touch-target"
           onclick={() => handleExport('report')}
         >
-          Export Wellness Report (.md)
+          {t('settings.exportReport')}
         </button>
       </div>
       {#if exportPreview}
         <details>
-          <summary class="mv-muted">Preview {exportPreview.filename}</summary>
+          <summary class="mv-muted">{exportPreview.filename}</summary>
           <pre class="mv-export-preview">{exportPreview.content.slice(0, 1200)}</pre>
         </details>
       {/if}
@@ -324,21 +341,21 @@
 
   <section class="mv-card" aria-labelledby="sync-card-heading">
     <div class="mv-section-header">
-      <h2 id="sync-card-heading">Cross-Device Cloud Sync</h2>
+      <h2 id="sync-card-heading">{t('settings.syncHeading')}</h2>
       <span class="mv-muted">
-        Pending queue: <strong>{appStore.syncStatus.pendingCount}</strong>
+        {t('settings.pendingQueue')} <strong>{appStore.syncStatus.pendingCount}</strong>
       </span>
     </div>
 
     {#if appStore.syncStatus.isSignedIn}
       <div class="mv-sync-meta">
-        <p><strong>Account:</strong> {appStore.syncStatus.cloudEmail}</p>
-        <p><strong>Server:</strong> <code>{appStore.syncStatus.cloudApiUrl}</code></p>
+        <p><strong>{t('settings.account')}</strong> {appStore.syncStatus.cloudEmail}</p>
+        <p><strong>{t('settings.server')}</strong> <code>{appStore.syncStatus.cloudApiUrl}</code></p>
         <p>
-          <strong>Last synced:</strong>
+          <strong>{t('settings.lastSynced')}</strong>
           {appStore.syncStatus.lastSyncedAt
-            ? new Date(appStore.syncStatus.lastSyncedAt).toLocaleString()
-            : 'Pending initial sync'}
+            ? new Date(appStore.syncStatus.lastSyncedAt).toLocaleString(i18n.locale)
+            : t('settings.pendingInitial')}
         </p>
       </div>
 
@@ -349,7 +366,7 @@
           disabled={appStore.isSyncing || busy}
           onclick={handleSyncNow}
         >
-          {appStore.isSyncing ? 'Syncing…' : 'Sync Now'}
+          {appStore.isSyncing ? t('app.sync.syncing') : t('settings.syncNow')}
         </button>
         <button
           type="button"
@@ -357,18 +374,18 @@
           disabled={busy}
           onclick={handleLogout}
         >
-          Sign Out of Cloud Sync
+          {t('settings.signOut')}
         </button>
       </div>
     {:else}
-      <div class="mv-controls" role="group" aria-label="Account mode">
+      <div class="mv-controls" role="group" aria-label={t('settings.syncHeading')}>
         <button
           type="button"
           class="mv-btn mv-touch-target"
           class:mv-btn--active={mode === 'login'}
           onclick={() => (mode = 'login')}
         >
-          Sign In
+          {t('settings.signInTab')}
         </button>
         <button
           type="button"
@@ -376,18 +393,18 @@
           class:mv-btn--active={mode === 'register'}
           onclick={() => (mode = 'register')}
         >
-          Create Cloud Account
+          {t('settings.registerTab')}
         </button>
       </div>
 
       <form class="mv-form" onsubmit={submitAuth}>
         <div class="mv-form-row">
           <label class="mv-field">
-            <span>Email</span>
+            <span>{t('settings.email')}</span>
             <input type="email" required bind:value={email} placeholder="you@example.com" />
           </label>
           <label class="mv-field">
-            <span>Password (min. 8 characters)</span>
+            <span>{t('settings.password')}</span>
             <input
               type="password"
               required
@@ -400,11 +417,11 @@
 
         <div class="mv-form-row">
           <label class="mv-field">
-            <span>Device Name</span>
+            <span>{t('settings.deviceName')}</span>
             <input type="text" required bind:value={deviceName} placeholder="MacBook / iPhone" />
           </label>
           <label class="mv-field">
-            <span>Cloud API Endpoint</span>
+            <span>{t('settings.endpoint')}</span>
             <input type="url" required bind:value={apiUrl} placeholder="http://localhost:8085" />
           </label>
         </div>
@@ -416,10 +433,10 @@
             disabled={busy}
           >
             {busy
-              ? 'Connecting…'
+              ? t('settings.connecting')
               : mode === 'register'
-                ? 'Create Account & Sync Devices'
-                : 'Sign In & Sync Devices'}
+                ? t('settings.createAccountBtn')
+                : t('settings.signInBtn')}
           </button>
         </div>
       </form>
@@ -428,11 +445,11 @@
 
   <section class="mv-card" aria-labelledby="audit-heading">
     <div class="mv-section-header">
-      <h2 id="audit-heading">90-Day Crisis Safety Audit Log (Story 5.7)</h2>
-      <ds-badge type="info">{audits.length} event(s)</ds-badge>
+      <h2 id="audit-heading">{t('settings.auditHeading')}</h2>
+      <ds-badge type="info">{t('settings.auditEvents', { count: audits.length })}</ds-badge>
     </div>
     {#if audits.length === 0}
-      <p class="mv-muted">No crisis safety events recorded in the last 90 days.</p>
+      <p class="mv-muted">{t('settings.auditEmpty')}</p>
     {:else}
       <ul class="mv-history-list">
         {#each audits as entry (entry.id)}
@@ -440,7 +457,7 @@
             <div>
               <strong class="mv-capitalize">{entry.eventType.replaceAll('_', ' ')}</strong>
               <div class="mv-muted">{entry.details}</div>
-              <div class="mv-muted">{new Date(entry.timestamp).toLocaleString()}</div>
+              <div class="mv-muted">{new Date(entry.timestamp).toLocaleString(i18n.locale)}</div>
             </div>
             <ds-badge type={entry.severity === 'none' ? 'info' : 'warning'}>
               {entry.severity}
@@ -452,11 +469,8 @@
   </section>
 
   <section class="mv-card mv-danger-zone" aria-labelledby="delete-heading">
-    <h2 id="delete-heading">Delete All My Data (Story 5.3 — GDPR / BIPA Erasure)</h2>
-    <p class="mv-muted">
-      Permanently wipes all check-ins, consents, Trusted Circle contacts, audit logs, local PIN
-      profile, and synced cloud account records. Offline crisis hotlines remain accessible.
-    </p>
+    <h2 id="delete-heading">{t('settings.deleteHeading')}</h2>
+    <p class="mv-muted">{t('settings.deleteDesc')}</p>
     {#if !confirmDeleteStep}
       <div>
         <button
@@ -464,13 +478,13 @@
           class="mv-btn mv-touch-target"
           onclick={() => (confirmDeleteStep = true)}
         >
-          Request Full Data Deletion…
+          {t('settings.requestDelete')}
         </button>
       </div>
     {:else}
       <div class="mv-form">
         <label class="mv-field">
-          <span>Type <strong>DELETE</strong> to permanently erase all local &amp; cloud data</span>
+          <span>{t('settings.typeDelete')}</span>
           <input type="text" bind:value={deleteConfirmInput} placeholder="DELETE" />
         </label>
         <div class="mv-button-row">
@@ -480,7 +494,7 @@
             disabled={busy || deleteConfirmInput.trim().toUpperCase() !== 'DELETE'}
             onclick={handleDeleteAll}
           >
-            {busy ? 'Erasing…' : 'Permanently Delete Everything'}
+            {busy ? t('settings.erasing') : t('settings.deleteConfirm')}
           </button>
           <button
             type="button"
@@ -490,7 +504,7 @@
               deleteConfirmInput = '';
             }}
           >
-            Cancel
+            {t('app.cancel')}
           </button>
         </div>
       </div>

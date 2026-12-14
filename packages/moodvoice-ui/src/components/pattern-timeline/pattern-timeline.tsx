@@ -1,4 +1,5 @@
 import { Component, Event, EventEmitter, Host, Prop, h } from '@stencil/core';
+import { UI_STRINGS, resolveLocale, type MvLocale } from '../../utils/i18n';
 
 export interface TimelinePoint {
   id: string;
@@ -25,12 +26,17 @@ export class MvPatternTimeline {
   @Prop() baseline: number | null = null;
 
   /** Narrative headline summarizing the timeframe. */
-  @Prop() heading = 'Readiness Trend';
+  @Prop() heading = '';
+
+  /** UI locale ('en' | 'fr'). */
+  @Prop() locale: MvLocale = 'en';
 
   /** Emits the selected point id when a user clicks or presses Enter on a bar. */
   @Event() pointSelect!: EventEmitter<string>;
 
   render() {
+    const copy = UI_STRINGS[resolveLocale(this.locale)].patternTimeline;
+    const resolvedHeading = this.heading || copy.defaultHeading;
     const items = Array.isArray(this.points) ? this.points : [];
     const baselinePct =
       this.baseline !== null && !Number.isNaN(this.baseline)
@@ -40,18 +46,18 @@ export class MvPatternTimeline {
     return (
       <Host class="mv-pattern-timeline">
         <div class="mv-pattern-timeline__header">
-          <h3 class="mv-pattern-timeline__heading">{this.heading}</h3>
+          <h3 class="mv-pattern-timeline__heading">{resolvedHeading}</h3>
           {this.baseline !== null && !Number.isNaN(this.baseline) && (
             <span class="mv-pattern-timeline__baseline">
-              Baseline: {this.baseline.toFixed(1)}/10
+              {copy.baseline(this.baseline.toFixed(1))}
             </span>
           )}
         </div>
 
         {items.length === 0 ? (
-          <p class="mv-pattern-timeline__empty">No check-ins recorded in this timeframe yet.</p>
+          <p class="mv-pattern-timeline__empty">{copy.empty}</p>
         ) : (
-          <div class="mv-pattern-timeline__chart" role="list" aria-label={this.heading}>
+          <div class="mv-pattern-timeline__chart" role="list" aria-label={resolvedHeading}>
             {baselinePct !== null && (
               <div
                 class="mv-pattern-timeline__guide"
@@ -68,7 +74,7 @@ export class MvPatternTimeline {
                   type="button"
                   role="listitem"
                   class={`mv-pattern-timeline__col mv-pattern-timeline__col--${tier}`}
-                  aria-label={`${point.label}: readiness ${clamped} out of 10, ${point.emotion}`}
+                  aria-label={copy.pointAria(point.label, clamped, point.emotion)}
                   onClick={() => this.pointSelect.emit(point.id)}
                 >
                   <span class="mv-pattern-timeline__score">{clamped}</span>

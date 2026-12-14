@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { i18n, t } from '../../lib/i18n/index.svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import { verifyPinAuth } from '../../lib/tauri/client';
 
@@ -16,9 +17,11 @@
         return;
       }
       if (result.lockedUntil) {
-        error = `Too many failed attempts. Locked until ${new Date(result.lockedUntil).toLocaleTimeString()}.`;
+        error = t('auth.unlock.lockedUntil', {
+          time: new Date(result.lockedUntil).toLocaleTimeString(),
+        });
       } else {
-        error = `Incorrect PIN. ${result.remainingAttempts} attempt${result.remainingAttempts === 1 ? '' : 's'} remaining.`;
+        error = t('auth.unlock.incorrect', { count: result.remainingAttempts });
       }
       resetToken += 1;
     } catch (err) {
@@ -32,13 +35,14 @@
 
 <section class="mv-flow-card mv-surface" aria-labelledby="auth-unlock-heading">
   <header class="mv-flow-header">
-    <h1 id="auth-unlock-heading">Welcome back</h1>
-    <p class="mv-muted">Enter your PIN to unlock your encrypted MoodVoice vault.</p>
+    <h1 id="auth-unlock-heading">{t('auth.unlock.title')}</h1>
+    <p class="mv-muted">{t('auth.unlock.desc')}</p>
   </header>
 
   <mv-pin-pad
     length={6}
-    label="Unlock MoodVoice"
+    locale={i18n.locale}
+    label={t('auth.unlock.padLabel')}
     {error}
     disabled={busy}
     {resetToken}

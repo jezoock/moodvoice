@@ -20,6 +20,7 @@ declare namespace svelteHTML {
       baseline?: number | null;
       label?: string;
       size?: number;
+      locale?: 'en' | 'fr';
       [key: string]: unknown;
     };
     'mv-voice-waveform': {
@@ -27,6 +28,7 @@ declare namespace svelteHTML {
       active?: boolean;
       processing?: boolean;
       bars?: number;
+      locale?: 'en' | 'fr';
       [key: string]: unknown;
     };
     'mv-coach-card': {
@@ -35,6 +37,7 @@ declare namespace svelteHTML {
       message?: string;
       'processing-type'?: 'edge' | 'cloud';
       secondary?: string;
+      locale?: 'en' | 'fr';
       [key: string]: unknown;
     };
     'mv-pin-pad': {
@@ -43,6 +46,7 @@ declare namespace svelteHTML {
       error?: string;
       disabled?: boolean;
       resetToken?: number;
+      locale?: 'en' | 'fr';
       onpinChange?: (event: CustomEvent<string>) => void;
       onpinComplete?: (event: CustomEvent<string>) => void;
       [key: string]: unknown;
@@ -53,6 +57,7 @@ declare namespace svelteHTML {
       size?: number;
       disabled?: boolean;
       caption?: string;
+      locale?: 'en' | 'fr';
       onorbToggle?: (event: CustomEvent<string>) => void;
       [key: string]: unknown;
     };
@@ -60,6 +65,7 @@ declare namespace svelteHTML {
       elevated?: boolean;
       label?: string;
       compact?: boolean;
+      locale?: 'en' | 'fr';
       oncrisisOpen?: (event: CustomEvent<void>) => void;
       [key: string]: unknown;
     };
@@ -67,6 +73,7 @@ declare namespace svelteHTML {
       pattern?: 'box' | '4-7-8' | 'calm';
       'target-cycles'?: number;
       targetCycles?: number;
+      locale?: 'en' | 'fr';
       onbreathingPhase?: (
         event: CustomEvent<{ phase: string; seconds: number; cycle: number }>,
       ) => void;
@@ -77,6 +84,7 @@ declare namespace svelteHTML {
       points?: Array<{ id: string; label: string; score: number; emotion: string }>;
       baseline?: number | null;
       heading?: string;
+      locale?: 'en' | 'fr';
       onpointSelect?: (event: CustomEvent<string>) => void;
       [key: string]: unknown;
     };

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { i18n, t } from '../../lib/i18n/index.svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import {
     getCrisisHotlines,
@@ -20,7 +21,7 @@
   let showAddContact = $state(false);
   let newName = $state('');
   let newPhone = $state('');
-  let newRelation = $state('Friend');
+  let newRelation = $state(t('tc.defaultRelation'));
   let newTier = $state<TrustedContact['notificationTier']>('crisis_only');
   let confirmNotify = $state(false);
   let alertFeedback = $state<string | null>(null);
@@ -57,7 +58,7 @@
         id: crypto.randomUUID(),
         name: newName.trim(),
         phone: newPhone.trim(),
-        relationship: newRelation.trim() || 'Trusted contact',
+        relationship: newRelation.trim() || t('tc.defaultRelation'),
         notificationTier: newTier,
       },
     ];
@@ -85,8 +86,11 @@
       );
       confirmNotify = false;
       alertFeedback = res.fallbackManualSms
-        ? 'Offline or cloud alert unavailable — use the one-tap Call or Send SMS buttons below immediately.'
-        : `Alert dispatched to ${res.sentCount} Trusted Circle contact(s) (${res.deliveredChannels.join(', ')}) and logged to your 90-day audit trail.`;
+        ? t('crisis.alertFallback')
+        : t('crisis.alertSent', {
+            count: res.sentCount,
+            channels: res.deliveredChannels.join(', '),
+          });
     } catch (err) {
       alertFeedback = err instanceof Error ? err.message : String(err);
     } finally {
@@ -97,15 +101,12 @@
 
 <section class="mv-flow-card mv-surface" aria-labelledby="crisis-heading">
   <header class="mv-flow-header">
-    <ds-badge type="error">Immediate Support · Always Available Offline</ds-badge>
-    <h1 id="crisis-heading">You don't have to face this alone</h1>
-    <p class="mv-muted">
-      If you are in immediate danger or having thoughts of harming yourself, reach out right now.
-      All hotline numbers and your Trusted Circle are cached locally and connect in one tap.
-    </p>
+    <ds-badge type="error">{t('crisis.badge')}</ds-badge>
+    <h1 id="crisis-heading">{t('crisis.title')}</h1>
+    <p class="mv-muted">{t('crisis.desc')}</p>
   </header>
 
-  <div class="mv-controls" role="group" aria-label="Filter resources by region">
+  <div class="mv-controls" role="group" aria-label={t('crisis.regionAria')}>
     {#each ['FR', 'US', 'UK', 'ALL'] as code}
       <button
         type="button"
@@ -136,16 +137,16 @@
 
   <section class="mv-card" aria-labelledby="trusted-circle-heading">
     <div class="mv-section-header">
-      <h2 id="trusted-circle-heading">Your Trusted Circle ({contacts.length}/5)</h2>
+      <h2 id="trusted-circle-heading">{t('crisis.trustedHeading', { count: contacts.length })}</h2>
       <div class="mv-controls">
-        <ds-badge type="info">Local AES-256-GCM</ds-badge>
+        <ds-badge type="info">{t('crisis.localEncBadge')}</ds-badge>
         {#if contacts.length < 5}
           <button
             type="button"
             class="mv-btn"
             onclick={() => (showAddContact = !showAddContact)}
           >
-            {showAddContact ? 'Cancel' : 'Add Contact'}
+            {showAddContact ? t('app.cancel') : t('crisis.addContact')}
           </button>
         {/if}
       </div>
@@ -159,45 +160,39 @@
       <form class="mv-form" onsubmit={addContact}>
         <div class="mv-form-row">
           <label class="mv-field">
-            <span>Name</span>
+            <span>{t('tc.name')}</span>
             <input type="text" required bind:value={newName} placeholder="Maya" />
           </label>
           <label class="mv-field">
-            <span>Phone</span>
+            <span>{t('tc.phone')}</span>
             <input type="tel" required bind:value={newPhone} placeholder="+33 6 12 34 56 78" />
           </label>
         </div>
         <div class="mv-form-row">
           <label class="mv-field">
-            <span>Relationship</span>
-            <input type="text" bind:value={newRelation} placeholder="Sister / Partner" />
+            <span>{t('tc.relationship')}</span>
+            <input type="text" bind:value={newRelation} placeholder={t('tc.relationshipPlaceholder')} />
           </label>
           <label class="mv-field">
-            <span>Alert Tier</span>
+            <span>{t('tc.alertTier')}</span>
             <select bind:value={newTier}>
-              <option value="crisis_only">Crisis Only</option>
-              <option value="elevated_concern">Elevated Concern</option>
-              <option value="all_alerts">All Safety Alerts</option>
+              <option value="crisis_only">{t('tc.tier.crisis_only')}</option>
+              <option value="elevated_concern">{t('tc.tier.elevated_concern')}</option>
+              <option value="all_alerts">{t('tc.tier.all_alerts')}</option>
             </select>
           </label>
         </div>
         <button type="submit" class="mv-btn mv-btn--primary mv-touch-target">
-          Save Encrypted Contact
+          {t('crisis.saveEncrypted')}
         </button>
       </form>
     {/if}
 
     {#if contacts.length === 0}
-      <p class="mv-muted">
-        No emergency contacts saved yet. Add someone you trust for one-tap call, SMS, or crisis
-        alerts.
-      </p>
+      <p class="mv-muted">{t('crisis.noContacts')}</p>
     {:else}
       {#if appStore.isOffline}
-        <p class="mv-muted">
-          Offline mode: call or text your contacts directly below. Automatic server notifications
-          resume once connectivity returns.
-        </p>
+        <p class="mv-muted">{t('crisis.offlineContacts')}</p>
       {/if}
 
       {#if !confirmNotify}
@@ -206,15 +201,12 @@
           class="mv-btn mv-btn--primary mv-touch-target"
           onclick={() => (confirmNotify = true)}
         >
-          Send Crisis Alert to Trusted Circle ({contacts.length})
+          {t('crisis.sendAlertBtn', { count: contacts.length })}
         </button>
       {:else}
         <div class="mv-hotline-btn">
-          <strong>Confirm sending a support alert to your Trusted Circle?</strong>
-          <span class="mv-muted">
-            MoodVoice will notify your eligible contacts and record an entry in your 90-day crisis
-            audit log.
-          </span>
+          <strong>{t('crisis.confirmTitle')}</strong>
+          <span class="mv-muted">{t('crisis.confirmDesc')}</span>
           <div class="mv-button-row">
             <button
               type="button"
@@ -222,14 +214,14 @@
               disabled={alertBusy}
               onclick={dispatchTrustedCircleAlert}
             >
-              {alertBusy ? 'Sending…' : 'Confirm & Notify Now'}
+              {alertBusy ? t('crisis.sending') : t('crisis.confirmNow')}
             </button>
             <button
               type="button"
               class="mv-btn mv-touch-target"
               onclick={() => (confirmNotify = false)}
             >
-              Cancel
+              {t('app.cancel')}
             </button>
           </div>
         </div>
@@ -241,17 +233,19 @@
             <div class="mv-section-header">
               <strong>{c.name} ({c.relationship})</strong>
               <button type="button" class="mv-btn" onclick={() => removeContact(c.id)}>
-                Remove
+                {t('app.remove')}
               </button>
             </div>
-            <span class="mv-muted">{c.phone} · Tier: {c.notificationTier.replaceAll('_', ' ')}</span>
+            <span class="mv-muted">
+              {c.phone} · {t(`tc.tier.${c.notificationTier}`)}
+            </span>
             <div class="mv-button-row">
               <button
                 type="button"
                 class="mv-btn mv-btn--primary mv-touch-target"
                 onclick={() => openExternalUri(`tel:${cleanPhone(c.phone)}`)}
               >
-                Call {c.name}
+                {t('crisis.callName', { name: c.name })}
               </button>
               <button
                 type="button"
@@ -263,7 +257,7 @@
                     )}`,
                   )}
               >
-                Send SMS
+                {t('crisis.sendSms')}
               </button>
             </div>
           </div>
@@ -273,10 +267,8 @@
   </section>
 
   <section class="mv-card" aria-labelledby="pro-resources-heading">
-    <h2 id="pro-resources-heading">Professional Care &amp; Therapy Handoff</h2>
-    <p class="mv-muted">
-      MoodVoice is a wellness companion, not clinical therapy. Connect with licensed professionals:
-    </p>
+    <h2 id="pro-resources-heading">{t('crisis.proHeading')}</h2>
+    <p class="mv-muted">{t('crisis.proDesc')}</p>
     <div class="mv-hotline-list">
       {#each proResources as pro}
         <button
@@ -292,8 +284,8 @@
   </section>
 
   <section class="mv-card" aria-labelledby="grounding-heading">
-    <h2 id="grounding-heading">Slow Your Breath Right Now</h2>
-    <mv-breathing-pacer pattern="4-7-8" target-cycles={3}></mv-breathing-pacer>
+    <h2 id="grounding-heading">{t('crisis.breathingHeading')}</h2>
+    <mv-breathing-pacer pattern="4-7-8" target-cycles={3} locale={i18n.locale}></mv-breathing-pacer>
   </section>
 
   <footer class="mv-flow-actions">
@@ -302,7 +294,7 @@
       class="mv-btn mv-touch-target"
       onclick={() => appStore.goBackFromCrisis()}
     >
-      Return
+      {t('app.return')}
     </button>
     <span></span>
   </footer>

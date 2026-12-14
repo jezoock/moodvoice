@@ -1,4 +1,5 @@
 import { Component, Host, Prop, h } from '@stencil/core';
+import { UI_STRINGS, resolveLocale, type MvLocale } from '../../utils/i18n';
 
 /**
  * Light-DOM Readiness Score gauge (1-10) with personal baseline comparison.
@@ -17,32 +18,41 @@ export class MvReadinessRing {
   @Prop() baseline: number | null = null;
 
   /** Optional label above or below the numeric score. */
-  @Prop() label = 'Readiness Score';
+  @Prop() label = '';
 
   /** Ring diameter in pixels (responsive: 180 compact, 220 standard, 260 large). */
   @Prop() size = 210;
+
+  /** UI locale ('en' | 'fr'). */
+  @Prop() locale: MvLocale = 'en';
 
   private get clampedScore(): number | null {
     if (this.score === null || Number.isNaN(this.score)) return null;
     return Math.min(10, Math.max(1, Math.round(this.score)));
   }
 
+  private get resolvedLabel(): string {
+    return this.label || UI_STRINGS[resolveLocale(this.locale)].readinessRing.defaultLabel;
+  }
+
   private get baselineComparisonText(): string {
+    const copy = UI_STRINGS[resolveLocale(this.locale)].readinessRing;
     const score = this.clampedScore;
-    if (score === null) return 'Complete a voice check-in';
+    if (score === null) return copy.empty;
     if (this.baseline === null || Number.isNaN(this.baseline)) {
-      return 'Building your personal baseline';
+      return copy.building;
     }
     const diff = score - this.baseline;
     const usual = this.baseline.toFixed(1);
-    if (Math.abs(diff) < 0.4) return `Right around your usual ${usual}`;
-    return diff > 0 ? `Higher than your usual ${usual}` : `Lower than your usual ${usual}`;
+    if (Math.abs(diff) < 0.4) return copy.atBaseline(usual);
+    return diff > 0 ? copy.higher(usual) : copy.lower(usual);
   }
 
   private get accessibleLabel(): string {
+    const copy = UI_STRINGS[resolveLocale(this.locale)].readinessRing;
     const score = this.clampedScore;
-    if (score === null) return `${this.label}: no check-in yet`;
-    return `${this.label}: ${score} out of 10. ${this.baselineComparisonText}`;
+    if (score === null) return copy.ariaEmpty(this.resolvedLabel);
+    return copy.ariaScored(this.resolvedLabel, score, this.baselineComparisonText);
   }
 
   render() {
@@ -86,7 +96,7 @@ export class MvReadinessRing {
             />
           </svg>
           <div class="mv-readiness-ring__center">
-            <span class="mv-readiness-ring__label">{this.label}</span>
+            <span class="mv-readiness-ring__label">{this.resolvedLabel}</span>
             <span class="mv-readiness-ring__value">{score !== null ? score : '--'}</span>
             <span class="mv-readiness-ring__scale" aria-hidden="true">
               / 10
