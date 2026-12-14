@@ -268,9 +268,20 @@ pub struct PinVerifyResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
+pub struct RecordingStatus {
+    pub is_recording: bool,
+    pub duration_ms: u32,
+    pub amplitude: f64,
+    pub silence_detected: bool,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct CheckInSubmissionResult {
     pub record: CheckInRecord,
     pub baseline: BaselineComparison,
+    pub used_edge_fallback: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]

@@ -1,16 +1,29 @@
+mod audio;
+
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use mv_core::{EncryptedStore, KeyProvider, OsKeyProvider, VaultKeys};
+use audio::NativeAudioRecorder;
+use mv_core::{
+    AudioBuffer, CloudSerClient, EncryptedStore, KeyProvider, OsKeyProvider, VaultKeys,
+    process_audio_with_preference,
+};
 use mv_shared::{
     AppBootstrapState, AppError, CheckInRecord, CheckInSubmissionResult, ConsentRecord,
-    CrisisHotline, Emotion, PinVerifyResult, PocStatusReport, ProcessingPreference, TrustedContact,
+    CrisisHotline, Emotion, PinVerifyResult, PocStatusReport, ProcessingPreference,
+    RecordingStatus, TrustedContact,
 };
 use tauri::{AppHandle, Manager, State};
+
+const DEFAULT_API_URL: &str = "http://localhost:8085";
 
 struct AppSessionState {
     is_authenticated: Mutex<bool>,
     vault_keys: Mutex<Option<VaultKeys>>,
+    recorder: NativeAudioRecorder,
+    /// Short-lived (< 55s) in-RAM audio buffer kept ONLY if a Cloud request fails, enabling
+    /// zero-loss Retry Cloud or Fallback to Edge without re-recording (fixes legacy Flutter bug).
+    pending_audio: Mutex<Option<AudioBuffer>>,
 }
 
 impl Default for AppSessionState {
@@ -18,6 +31,8 @@ impl Default for AppSessionState {
         Self {
             is_authenticated: Mutex::new(false),
             vault_keys: Mutex::new(None),
+            recorder: NativeAudioRecorder::default(),
+            pending_audio: Mutex::new(None),
         }
     }
 }
@@ -42,11 +57,19 @@ fn resolve_vault_keys(app: &AppHandle, state: &AppSessionState) -> Result<VaultK
     Ok(keys)
 }
 
-fn open_store(app: &AppHandle, state: &AppSessionState) -> Result<(EncryptedStore, VaultKeys), AppError> {
+fn open_store(
+    app: &AppHandle,
+    state: &AppSessionState,
+) -> Result<(EncryptedStore, VaultKeys), AppError> {
     let db_path = resolve_db_dir(app)?.join("moodvoice.db");
     let keys = resolve_vault_keys(app, state)?;
     let store = EncryptedStore::open(&db_path, &keys.db_key)?;
     Ok((store, keys))
+}
+
+fn resolve_cloud_client() -> Option<CloudSerClient> {
+    let url = std::env::var("MOODVOICE_API_URL").unwrap_or_else(|_| DEFAULT_API_URL.to_string());
+    CloudSerClient::new(url).ok()
 }
 
 fn is_session_authenticated(state: &AppSessionState) -> Result<bool, AppError> {
@@ -64,6 +87,30 @@ fn set_session_authenticated(state: &AppSessionState, value: bool) -> Result<(),
         .map_err(|_| AppError::Auth("Session lock poisoned".to_string()))?;
     *guard = value;
     Ok(())
+}
+
+fn store_pending_audio(state: &AppSessionState, buffer: AudioBuffer) {
+    if let Ok(mut slot) = state.pending_audio.lock() {
+        *slot = Some(buffer);
+    }
+}
+
+fn take_pending_audio(state: &AppSessionState) -> Result<AudioBuffer, AppError> {
+    let mut slot = state
+        .pending_audio
+        .lock()
+        .map_err(|_| AppError::Audio("Pending audio lock poisoned".to_string()))?;
+    let buffer = slot.take().ok_or_else(|| {
+        AppError::Audio("No pending voice recording available. Please record again.".to_string())
+    })?;
+    if buffer.is_expired() {
+        drop(buffer);
+        return Err(AppError::Audio(
+            "Voice buffer expired after 55s privacy window (NFR10). Please record again."
+                .to_string(),
+        ));
+    }
+    Ok(buffer)
 }
 
 #[tauri::command]
@@ -88,6 +135,17 @@ fn setup_pin_auth(
 }
 
 #[tauri::command]
+fn setup_biometric_auth(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+) -> Result<AppBootstrapState, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    store.setup_biometric_auth()?;
+    set_session_authenticated(&state, true)?;
+    store.bootstrap_state(true)
+}
+
+#[tauri::command]
 fn verify_pin_auth(
     app: AppHandle,
     state: State<'_, AppSessionState>,
@@ -103,6 +161,10 @@ fn verify_pin_auth(
 
 #[tauri::command]
 fn lock_session(state: State<'_, AppSessionState>) -> Result<(), AppError> {
+    let _ = state.recorder.cancel();
+    if let Ok(mut slot) = state.pending_audio.lock() {
+        *slot = None;
+    }
     set_session_authenticated(&state, false)
 }
 
@@ -124,6 +186,15 @@ fn save_biometric_consent(
 ) -> Result<ConsentRecord, AppError> {
     let (store, _) = open_store(&app, &state)?;
     store.save_consent(preference)
+}
+
+#[tauri::command]
+fn get_latest_consent(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+) -> Result<Option<ConsentRecord>, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    store.latest_consent()
 }
 
 #[tauri::command]
@@ -183,13 +254,130 @@ fn get_crisis_hotlines(country_code: Option<String>) -> Vec<CrisisHotline> {
 }
 
 #[tauri::command]
-fn perform_check_in(
+fn start_native_recording(state: State<'_, AppSessionState>) -> Result<RecordingStatus, AppError> {
+    if let Ok(mut slot) = state.pending_audio.lock() {
+        *slot = None;
+    }
+    state.recorder.start()
+}
+
+#[tauri::command]
+fn poll_recording_status(state: State<'_, AppSessionState>) -> Result<RecordingStatus, AppError> {
+    state.recorder.status()
+}
+
+#[tauri::command]
+fn cancel_native_recording(state: State<'_, AppSessionState>) -> Result<(), AppError> {
+    if let Ok(mut slot) = state.pending_audio.lock() {
+        *slot = None;
+    }
+    state.recorder.cancel()
+}
+
+#[tauri::command]
+fn discard_pending_audio(state: State<'_, AppSessionState>) -> Result<(), AppError> {
+    if let Ok(mut slot) = state.pending_audio.lock() {
+        *slot = None;
+    }
+    Ok(())
+}
+
+/// Stops native `cpal` capture and processes the captured PCM buffer according to user consent.
+/// If Cloud SER fails (network/timeout), retains the zeroizable RAM buffer for Retry or Edge Fallback.
+#[tauri::command]
+async fn stop_and_analyze_native_recording(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+) -> Result<CheckInSubmissionResult, AppError> {
+    let audio = state.recorder.stop()?;
+    let (store, _) = open_store(&app, &state)?;
+    let cloud = resolve_cloud_client();
+
+    match process_audio_with_preference(&store, &audio, cloud.as_ref(), false).await {
+        Ok(result) => {
+            drop(audio); // Immediately zeroize RAM buffer on success (NFR10)
+            Ok(result)
+        }
+        Err(err) => {
+            // Preserve buffer in short-lived RAM slot so Retry Cloud or Edge Fallback succeeds!
+            store_pending_audio(&state, audio);
+            Err(err)
+        }
+    }
+}
+
+/// Processes PCM samples captured by WebView (`MediaStream` / AudioContext on mobile or fallback).
+#[tauri::command]
+async fn analyze_pcm_check_in(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    samples: Vec<f64>,
+    sample_rate: u32,
+    duration_ms: u32,
+) -> Result<CheckInSubmissionResult, AppError> {
+    let audio = AudioBuffer::new(samples, sample_rate as usize, duration_ms)?;
+    let (store, _) = open_store(&app, &state)?;
+    let cloud = resolve_cloud_client();
+
+    match process_audio_with_preference(&store, &audio, cloud.as_ref(), false).await {
+        Ok(result) => {
+            drop(audio);
+            Ok(result)
+        }
+        Err(err) => {
+            store_pending_audio(&state, audio);
+            Err(err)
+        }
+    }
+}
+
+/// Retries the buffered RAM recording against Cloud SER, or immediately falls back to Edge ML.
+#[tauri::command]
+async fn retry_pending_check_in(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    use_edge_fallback: bool,
+) -> Result<CheckInSubmissionResult, AppError> {
+    let audio = take_pending_audio(&state)?;
+    let (store, _) = open_store(&app, &state)?;
+    let cloud = resolve_cloud_client();
+
+    match process_audio_with_preference(&store, &audio, cloud.as_ref(), use_edge_fallback).await {
+        Ok(result) => {
+            drop(audio); // Immediately zeroize RAM buffer
+            Ok(result)
+        }
+        Err(err) => {
+            if !use_edge_fallback {
+                store_pending_audio(&state, audio);
+            }
+            Err(err)
+        }
+    }
+}
+
+/// Guided check-in command (fallback demo audio when no hardware mic is present).
+#[tauri::command]
+async fn perform_check_in(
     app: AppHandle,
     state: State<'_, AppSessionState>,
     duration_ms: u32,
 ) -> Result<CheckInSubmissionResult, AppError> {
+    let demo_samples = mv_core::synthesize_demo_voice_pcm(16_000, duration_ms.max(1000), 185.0);
+    let audio = AudioBuffer::new(demo_samples, 16_000, duration_ms.max(1000))?;
     let (store, _) = open_store(&app, &state)?;
-    mv_core::perform_edge_check_in(&store, None, 16_000, duration_ms)
+    let cloud = resolve_cloud_client();
+
+    match process_audio_with_preference(&store, &audio, cloud.as_ref(), false).await {
+        Ok(result) => {
+            drop(audio);
+            Ok(result)
+        }
+        Err(err) => {
+            store_pending_audio(&state, audio);
+            Err(err)
+        }
+    }
 }
 
 #[tauri::command]
@@ -232,16 +420,25 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             bootstrap_app_state,
             setup_pin_auth,
+            setup_biometric_auth,
             verify_pin_auth,
             lock_session,
             complete_onboarding,
             save_biometric_consent,
+            get_latest_consent,
             save_research_consent,
             get_trusted_contacts,
             save_trusted_contacts,
             skip_trusted_circle,
             acknowledge_disclaimers,
             get_crisis_hotlines,
+            start_native_recording,
+            poll_recording_status,
+            cancel_native_recording,
+            discard_pending_audio,
+            stop_and_analyze_native_recording,
+            analyze_pcm_check_in,
+            retry_pending_check_in,
             perform_check_in,
             confirm_check_in,
             get_recent_check_ins,

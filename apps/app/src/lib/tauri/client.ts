@@ -84,9 +84,18 @@ export interface PinVerifyResult {
   lockedUntil: string | null;
 }
 
+export interface RecordingStatus {
+  isRecording: boolean;
+  durationMs: number;
+  amplitude: number;
+  silenceDetected: boolean;
+  source: string;
+}
+
 export interface CheckInSubmissionResult {
   record: CheckInRecord;
   baseline: BaselineComparison;
+  usedEdgeFallback: boolean;
 }
 
 export interface AppBootstrapState {
@@ -310,6 +319,81 @@ export async function getCrisisHotlines(countryCode?: string): Promise<CrisisHot
   return invoke<CrisisHotline[]>('get_crisis_hotlines', { countryCode: countryCode ?? null });
 }
 
+export async function getLatestConsent(): Promise<ConsentRecord | null> {
+  if (!isTauriRuntime()) {
+    if (!previewStore.boot.hasBiometricConsent || !previewStore.boot.processingPreference) {
+      return null;
+    }
+    return {
+      id: 1,
+      processingPreference: previewStore.boot.processingPreference,
+      grantedAt: new Date().toISOString(),
+      version: 1,
+      syncStatus: 'pending',
+    };
+  }
+  return invoke<ConsentRecord | null>('get_latest_consent');
+}
+
+export async function startNativeRecording(): Promise<RecordingStatus> {
+  if (!isTauriRuntime()) {
+    throw new Error('no_native_microphone: browser preview');
+  }
+  return invoke<RecordingStatus>('start_native_recording');
+}
+
+export async function pollRecordingStatus(): Promise<RecordingStatus> {
+  if (!isTauriRuntime()) {
+    return {
+      isRecording: false,
+      durationMs: 0,
+      amplitude: 0,
+      silenceDetected: false,
+      source: 'preview',
+    };
+  }
+  return invoke<RecordingStatus>('poll_recording_status');
+}
+
+export async function cancelNativeRecording(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke('cancel_native_recording');
+}
+
+export async function discardPendingAudio(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke('discard_pending_audio');
+}
+
+export async function stopAndAnalyzeNativeRecording(): Promise<CheckInSubmissionResult> {
+  return invoke<CheckInSubmissionResult>('stop_and_analyze_native_recording');
+}
+
+export async function analyzePcmCheckIn(
+  samples: number[],
+  sampleRate: number,
+  durationMs: number,
+): Promise<CheckInSubmissionResult> {
+  if (!isTauriRuntime()) {
+    return performCheckIn(durationMs);
+  }
+  return invoke<CheckInSubmissionResult>('analyze_pcm_check_in', {
+    samples,
+    sampleRate,
+    durationMs,
+  });
+}
+
+export async function retryPendingCheckIn(
+  useEdgeFallback: boolean,
+): Promise<CheckInSubmissionResult> {
+  if (!isTauriRuntime()) {
+    const res = await performCheckIn(1200);
+    return { ...res, usedEdgeFallback: useEdgeFallback };
+  }
+  return invoke<CheckInSubmissionResult>('retry_pending_check_in', { useEdgeFallback });
+}
+
 export async function performCheckIn(durationMs: number): Promise<CheckInSubmissionResult> {
   if (!isTauriRuntime()) {
     const id = previewStore.checkIns.length + 1;
@@ -347,7 +431,7 @@ export async function performCheckIn(durationMs: number): Promise<CheckInSubmiss
       sampleCount,
     };
     previewStore.boot.baseline = baseline;
-    return { record, baseline };
+    return { record, baseline, usedEdgeFallback: false };
   }
   return invoke<CheckInSubmissionResult>('perform_check_in', { durationMs });
 }

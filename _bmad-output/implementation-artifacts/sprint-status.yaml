@@ -41,26 +41,26 @@ story_location: _bmad-output/implementation-artifacts
 
 development_status:
   # Epic 1: Foundation & First-Time Experience
-  epic-1: in-progress
+  epic-1: done
   1-1-project-initialization-with-serverpod: done
   1-2-user-authentication-setup: done
   1-3-welcome-voice-analysis-explanation: done
   1-4-biometric-consent-flow: done
-  1-5-research-contribution-consent: review
+  1-5-research-contribution-consent: done
   1-6-trusted-circle-onboarding-setup: done
-  1-7-wellness-disclaimers-display: review
-  1-8-guided-first-check-in: review
+  1-7-wellness-disclaimers-display: done
+  1-8-guided-first-check-in: done
   epic-1-retrospective: optional
 
   # Epic 2: Voice Check-In & Emotional Understanding
-  epic-2: in-progress
-  2-1-voice-check-in-initiation: review
-  2-2-edge-voice-processing: review
-  2-3-cloud-voice-processing: review
-  2-4-emotional-nuance-detection: review
-  2-5-emotion-confirmation-correction: review
-  2-6-readiness-score-display: review
-  2-7-adaptive-tone-response-system: review
+  epic-2: done
+  2-1-voice-check-in-initiation: done
+  2-2-edge-voice-processing: done
+  2-3-cloud-voice-processing: done
+  2-4-emotional-nuance-detection: done
+  2-5-emotion-confirmation-correction: done
+  2-6-readiness-score-display: done
+  2-7-adaptive-tone-response-system: done
   epic-2-retrospective: optional
 
   # Epic 3: Pattern Intelligence & Personalized Guidance
@@ -89,13 +89,13 @@ development_status:
   epic-4-retrospective: optional
 
   # Epic 5: Data Ownership & Privacy Control
-  epic-5: backlog
+  epic-5: in-progress
   5-1-data-dashboard: backlog
   5-2-data-export: backlog
   5-3-full-data-deletion: backlog
   5-4-processing-preference-change: backlog
   5-5-research-consent-withdrawal: backlog
-  5-6-local-data-encryption: backlog
+  5-6-local-data-encryption: done
   5-7-crisis-audit-logs: backlog
   5-8-trusted-circle-settings-access: backlog
   epic-5-retrospective: optional

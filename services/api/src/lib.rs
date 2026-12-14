@@ -161,4 +161,56 @@ mod tests {
         assert_eq!(parsed.all_emotions.len(), 10);
         assert!(parsed.processing_time_ms < 3000);
     }
+
+    #[tokio::test]
+    async fn mv_core_cloud_client_roundtrip_and_zero_loss_edge_fallback() {
+        let app = build_router(ApiState::new().expect("api state"));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server_handle = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+
+        let store = mv_core::EncryptedStore::open_in_memory("test-key").expect("mem db");
+        store
+            .save_consent(mv_shared::ProcessingPreference::Cloud)
+            .expect("cloud consent");
+
+        // Capture a real 48 kHz mono audio buffer (tests automatic downsampling to 16 kHz)
+        let pcm_48k = mv_core::synthesize_demo_voice_pcm(48_000, 1000, 210.0);
+        let audio = mv_core::AudioBuffer::new(pcm_48k, 48_000, 1000).expect("audio buffer");
+
+        // 1. Cloud happy path against live Axum server
+        let cloud_ok = mv_core::CloudSerClient::new(format!("http://{addr}")).expect("client");
+        let cloud_res =
+            mv_core::process_audio_with_preference(&store, &audio, Some(&cloud_ok), false)
+                .await
+                .expect("cloud check-in");
+        assert_eq!(
+            cloud_res.record.processing_type,
+            mv_shared::ProcessingPreference::Cloud
+        );
+        assert!(!cloud_res.used_edge_fallback);
+
+        // 2. Unreachable Cloud server -> error preserves RAM AudioBuffer -> immediate Edge Fallback succeeds!
+        let cloud_dead =
+            mv_core::CloudSerClient::new("http://127.0.0.1:1").expect("dead client");
+        let err = mv_core::process_audio_with_preference(&store, &audio, Some(&cloud_dead), false)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("cloud_network_error"));
+
+        let fallback_res =
+            mv_core::process_audio_with_preference(&store, &audio, Some(&cloud_dead), true)
+                .await
+                .expect("edge fallback succeeds with preserved buffer");
+        assert_eq!(
+            fallback_res.record.processing_type,
+            mv_shared::ProcessingPreference::Edge
+        );
+        assert!(fallback_res.used_edge_fallback);
+        assert_eq!(fallback_res.baseline.sample_count, 2);
+
+        server_handle.abort();
+    }
 }

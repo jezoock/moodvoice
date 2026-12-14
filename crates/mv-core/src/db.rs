@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
 
 use chrono::{DateTime, Duration, Utc};
 use mv_shared::{
@@ -17,11 +18,19 @@ const MAX_TRUSTED_CONTACTS: usize = 5;
 const TRUSTED_CIRCLE_BLOB_ID: &str = "primary";
 
 /// AES-256 SQLCipher-encrypted local database (NFR8 / Story 5.6).
+/// Wraps `rusqlite::Connection` in a `Mutex` so `EncryptedStore` is `Send + Sync`
+/// and safe to borrow across async boundaries without holding locks over `.await`.
 pub struct EncryptedStore {
-    conn: Connection,
+    conn: Mutex<Connection>,
 }
 
 impl EncryptedStore {
+    fn conn(&self) -> Result<MutexGuard<'_, Connection>, AppError> {
+        self.conn
+            .lock()
+            .map_err(|_| AppError::Storage("Database connection lock poisoned".to_string()))
+    }
+
     /// Opens (or creates) an encrypted SQLCipher database at `path` using `key`.
     pub fn open(path: &Path, key: &str) -> Result<Self, AppError> {
         if key.is_empty() {
@@ -38,7 +47,9 @@ impl EncryptedStore {
             .map_err(|e| AppError::Storage(format!("Failed to open SQLCipher DB: {e}")))?;
         Self::configure_cipher(&conn, key)?;
         Self::run_migrations(&conn)?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
     }
 
     /// Opens an in-memory encrypted SQLCipher database (for unit tests).
@@ -47,7 +58,9 @@ impl EncryptedStore {
             .map_err(|e| AppError::Storage(format!("Failed to open in-memory DB: {e}")))?;
         Self::configure_cipher(&conn, key)?;
         Self::run_migrations(&conn)?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
     }
 
     /// Verifies that opening an existing SQLCipher file with `wrong_key` fails as expected.
@@ -147,38 +160,38 @@ impl EncryptedStore {
 
     pub fn set_flag(&self, key: &str, value: &str) -> Result<(), AppError> {
         let now = Utc::now().to_rfc3339();
-        self.conn
-            .execute(
-                "INSERT INTO app_flags (key, value, updated_at) VALUES (?1, ?2, ?3)
-                 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-                params![key, value, now],
-            )
-            .map_err(|e| AppError::Storage(format!("Failed to set flag {key}: {e}")))?;
+        let conn = self.conn()?;
+        conn.execute(
+            "INSERT INTO app_flags (key, value, updated_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            params![key, value, now],
+        )
+        .map_err(|e| AppError::Storage(format!("Failed to set flag {key}: {e}")))?;
         Ok(())
     }
 
     pub fn get_flag(&self, key: &str) -> Result<Option<String>, AppError> {
-        self.conn
-            .query_row(
-                "SELECT value FROM app_flags WHERE key = ?1",
-                params![key],
-                |row| row.get::<_, String>(0),
-            )
-            .optional()
-            .map_err(|e| AppError::Storage(format!("Failed to read flag {key}: {e}")))
+        let conn = self.conn()?;
+        conn.query_row(
+            "SELECT value FROM app_flags WHERE key = ?1",
+            params![key],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .map_err(|e| AppError::Storage(format!("Failed to read flag {key}: {e}")))
     }
 
     pub fn save_consent(&self, pref: ProcessingPreference) -> Result<ConsentRecord, AppError> {
         let now = Utc::now();
-        self.conn
-            .execute(
-                "INSERT INTO consent_records (processing_preference, granted_at, version, sync_status)
-                 VALUES (?1, ?2, 1, 'pending')",
-                params![pref.as_str(), now.to_rfc3339()],
-            )
-            .map_err(|e| AppError::Storage(format!("Failed to save consent: {e}")))?;
+        let conn = self.conn()?;
+        conn.execute(
+            "INSERT INTO consent_records (processing_preference, granted_at, version, sync_status)
+             VALUES (?1, ?2, 1, 'pending')",
+            params![pref.as_str(), now.to_rfc3339()],
+        )
+        .map_err(|e| AppError::Storage(format!("Failed to save consent: {e}")))?;
 
-        let id = self.conn.last_insert_rowid();
+        let id = conn.last_insert_rowid();
         Ok(ConsentRecord {
             id,
             processing_preference: pref,
@@ -189,73 +202,73 @@ impl EncryptedStore {
     }
 
     pub fn latest_consent(&self) -> Result<Option<ConsentRecord>, AppError> {
-        self.conn
-            .query_row(
-                "SELECT id, processing_preference, granted_at, version, sync_status
-                 FROM consent_records ORDER BY id DESC LIMIT 1",
-                [],
-                |row| {
-                    let pref_str: String = row.get(1)?;
-                    let granted_str: String = row.get(2)?;
-                    let pref = if pref_str == "cloud" {
-                        ProcessingPreference::Cloud
-                    } else {
-                        ProcessingPreference::Edge
-                    };
-                    let granted_at = DateTime::parse_from_rfc3339(&granted_str)
-                        .map(|d| d.with_timezone(&Utc))
-                        .unwrap_or_else(|_| Utc::now());
-                    Ok(ConsentRecord {
-                        id: row.get(0)?,
-                        processing_preference: pref,
-                        granted_at,
-                        version: row.get::<_, i64>(3)? as u32,
-                        sync_status: row.get(4)?,
-                    })
-                },
-            )
-            .optional()
-            .map_err(|e| AppError::Storage(format!("Failed to load consent: {e}")))
+        let conn = self.conn()?;
+        conn.query_row(
+            "SELECT id, processing_preference, granted_at, version, sync_status
+             FROM consent_records ORDER BY id DESC LIMIT 1",
+            [],
+            |row| {
+                let pref_str: String = row.get(1)?;
+                let granted_str: String = row.get(2)?;
+                let pref = if pref_str == "cloud" {
+                    ProcessingPreference::Cloud
+                } else {
+                    ProcessingPreference::Edge
+                };
+                let granted_at = DateTime::parse_from_rfc3339(&granted_str)
+                    .map(|d| d.with_timezone(&Utc))
+                    .unwrap_or_else(|_| Utc::now());
+                Ok(ConsentRecord {
+                    id: row.get(0)?,
+                    processing_preference: pref,
+                    granted_at,
+                    version: row.get::<_, i64>(3)? as u32,
+                    sync_status: row.get(4)?,
+                })
+            },
+        )
+        .optional()
+        .map_err(|e| AppError::Storage(format!("Failed to load consent: {e}")))
     }
 
     pub fn insert_check_in(&self, record: &CheckInRecord) -> Result<CheckInRecord, AppError> {
         let secondary_json = serde_json::to_string(&record.secondary_emotions)
             .map_err(|e| AppError::Storage(format!("Failed to serialize secondary emotions: {e}")))?;
 
-        self.conn
-            .execute(
-                "INSERT INTO check_in_records (
-                    readiness_score, emotion_detected, processing_type, duration_ms,
-                    timestamp, coach_response, secondary_emotions, intensity, confidence,
-                    confirmed_emotion, is_confirmed, was_corrected, user_notes, tone_level
-                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
-                params![
-                    record.readiness_score as i64,
-                    record.emotion_detected.as_str(),
-                    record.processing_type.as_str(),
-                    record.duration_ms as i64,
-                    record.timestamp.to_rfc3339(),
-                    record.coach_response,
-                    secondary_json,
-                    record.intensity.as_str(),
-                    record.confidence,
-                    record.confirmed_emotion.map(|e| e.as_str()),
-                    i32::from(record.is_confirmed),
-                    i32::from(record.was_corrected),
-                    record.user_notes,
-                    record.tone_level.as_str(),
-                ],
-            )
-            .map_err(|e| AppError::Storage(format!("Failed to insert check-in: {e}")))?;
+        let conn = self.conn()?;
+        conn.execute(
+            "INSERT INTO check_in_records (
+                readiness_score, emotion_detected, processing_type, duration_ms,
+                timestamp, coach_response, secondary_emotions, intensity, confidence,
+                confirmed_emotion, is_confirmed, was_corrected, user_notes, tone_level
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+            params![
+                record.readiness_score as i64,
+                record.emotion_detected.as_str(),
+                record.processing_type.as_str(),
+                record.duration_ms as i64,
+                record.timestamp.to_rfc3339(),
+                record.coach_response,
+                secondary_json,
+                record.intensity.as_str(),
+                record.confidence,
+                record.confirmed_emotion.map(|e| e.as_str()),
+                i32::from(record.is_confirmed),
+                i32::from(record.was_corrected),
+                record.user_notes,
+                record.tone_level.as_str(),
+            ],
+        )
+        .map_err(|e| AppError::Storage(format!("Failed to insert check-in: {e}")))?;
 
         let mut saved = record.clone();
-        saved.id = self.conn.last_insert_rowid();
+        saved.id = conn.last_insert_rowid();
         Ok(saved)
     }
 
     pub fn recent_check_ins(&self, limit: usize) -> Result<Vec<CheckInRecord>, AppError> {
-        let mut stmt = self
-            .conn
+        let conn = self.conn()?;
+        let mut stmt = conn
             .prepare(
                 "SELECT id, readiness_score, emotion_detected, processing_type, duration_ms,
                         timestamp, coach_response, secondary_emotions, intensity, confidence,
@@ -325,16 +338,15 @@ impl EncryptedStore {
         let id = Uuid::new_v4().to_string();
         let now = Utc::now().to_rfc3339();
 
-        self.conn
-            .execute("DELETE FROM user_profiles", [])
+        let conn = self.conn()?;
+        conn.execute("DELETE FROM user_profiles", [])
             .map_err(|e| AppError::Storage(format!("Failed to reset profile: {e}")))?;
-        self.conn
-            .execute(
-                "INSERT INTO user_profiles (id, auth_method, pin_hash, created_at, last_auth_at, failed_attempts)
-                 VALUES (?1, 'pin', ?2, ?3, ?3, 0)",
-                params![id, pin_hash, now],
-            )
-            .map_err(|e| AppError::Storage(format!("Failed to create PIN profile: {e}")))?;
+        conn.execute(
+            "INSERT INTO user_profiles (id, auth_method, pin_hash, created_at, last_auth_at, failed_attempts)
+             VALUES (?1, 'pin', ?2, ?3, ?3, 0)",
+            params![id, pin_hash, now],
+        )
+        .map_err(|e| AppError::Storage(format!("Failed to create PIN profile: {e}")))?;
         Ok(id)
     }
 
@@ -342,31 +354,31 @@ impl EncryptedStore {
     pub fn setup_biometric_auth(&self) -> Result<String, AppError> {
         let id = Uuid::new_v4().to_string();
         let now = Utc::now().to_rfc3339();
-        self.conn
-            .execute("DELETE FROM user_profiles", [])
+        let conn = self.conn()?;
+        conn.execute("DELETE FROM user_profiles", [])
             .map_err(|e| AppError::Storage(format!("Failed to reset profile: {e}")))?;
-        self.conn
-            .execute(
-                "INSERT INTO user_profiles (id, auth_method, pin_hash, created_at, last_auth_at, failed_attempts)
-                 VALUES (?1, 'biometric', NULL, ?2, ?2, 0)",
-                params![id, now],
-            )
-            .map_err(|e| AppError::Storage(format!("Failed to create biometric profile: {e}")))?;
+        conn.execute(
+            "INSERT INTO user_profiles (id, auth_method, pin_hash, created_at, last_auth_at, failed_attempts)
+             VALUES (?1, 'biometric', NULL, ?2, ?2, 0)",
+            params![id, now],
+        )
+        .map_err(|e| AppError::Storage(format!("Failed to create biometric profile: {e}")))?;
         Ok(id)
     }
 
     /// Verifies a PIN with rate-limiting lockout after 5 consecutive failures (Story 1.2).
     pub fn verify_pin_auth(&self, pin: &str) -> Result<PinVerifyResult, AppError> {
         type ProfileRow = (String, Option<String>, i64, Option<String>);
-        let row: Option<ProfileRow> = self
-            .conn
-            .query_row(
+        let row: Option<ProfileRow> = {
+            let conn = self.conn()?;
+            conn.query_row(
                 "SELECT id, pin_hash, failed_attempts, locked_until FROM user_profiles LIMIT 1",
                 [],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .optional()
-            .map_err(|e| AppError::Storage(format!("Failed to query profile: {e}")))?;
+            .map_err(|e| AppError::Storage(format!("Failed to query profile: {e}")))?
+        };
 
         let (id, pin_hash_opt, failed_attempts, locked_until_str) =
             row.ok_or_else(|| AppError::Auth("No local profile configured".to_string()))?;
@@ -389,12 +401,12 @@ impl EncryptedStore {
             .ok_or_else(|| AppError::Auth("Profile does not have a PIN configured".to_string()))?;
 
         if verify_pin(pin, &stored_hash)? {
-            self.conn
-                .execute(
-                    "UPDATE user_profiles SET failed_attempts = 0, locked_until = NULL, last_auth_at = ?1 WHERE id = ?2",
-                    params![now.to_rfc3339(), id],
-                )
-                .map_err(|e| AppError::Storage(format!("Failed to update auth timestamp: {e}")))?;
+            let conn = self.conn()?;
+            conn.execute(
+                "UPDATE user_profiles SET failed_attempts = 0, locked_until = NULL, last_auth_at = ?1 WHERE id = ?2",
+                params![now.to_rfc3339(), id],
+            )
+            .map_err(|e| AppError::Storage(format!("Failed to update auth timestamp: {e}")))?;
             return Ok(PinVerifyResult {
                 authenticated: true,
                 remaining_attempts: MAX_PIN_ATTEMPTS,
@@ -410,16 +422,16 @@ impl EncryptedStore {
         };
         let remaining = MAX_PIN_ATTEMPTS.saturating_sub(next_attempts);
 
-        self.conn
-            .execute(
-                "UPDATE user_profiles SET failed_attempts = ?1, locked_until = ?2 WHERE id = ?3",
-                params![
-                    next_attempts as i64,
-                    locked_until.map(|d| d.to_rfc3339()),
-                    id
-                ],
-            )
-            .map_err(|e| AppError::Storage(format!("Failed to record failed attempt: {e}")))?;
+        let conn = self.conn()?;
+        conn.execute(
+            "UPDATE user_profiles SET failed_attempts = ?1, locked_until = ?2 WHERE id = ?3",
+            params![
+                next_attempts as i64,
+                locked_until.map(|d| d.to_rfc3339()),
+                id
+            ],
+        )
+        .map_err(|e| AppError::Storage(format!("Failed to record failed attempt: {e}")))?;
 
         Ok(PinVerifyResult {
             authenticated: false,
@@ -452,12 +464,14 @@ impl EncryptedStore {
         }
 
         if contacts.is_empty() {
-            self.conn
-                .execute(
+            {
+                let conn = self.conn()?;
+                conn.execute(
                     "DELETE FROM trusted_circle_blobs WHERE id = ?1",
                     params![TRUSTED_CIRCLE_BLOB_ID],
                 )
                 .map_err(|e| AppError::Storage(format!("Failed to clear trusted contacts: {e}")))?;
+            }
             return self.set_flag("trusted_circle_state", "skipped");
         }
 
@@ -466,14 +480,16 @@ impl EncryptedStore {
         let encrypted = encrypt_trusted_circle(&json, tc_key)?;
         let now = Utc::now().to_rfc3339();
 
-        self.conn
-            .execute(
+        {
+            let conn = self.conn()?;
+            conn.execute(
                 "INSERT INTO trusted_circle_blobs (id, encrypted_payload, updated_at)
                  VALUES (?1, ?2, ?3)
                  ON CONFLICT(id) DO UPDATE SET encrypted_payload = excluded.encrypted_payload, updated_at = excluded.updated_at",
                 params![TRUSTED_CIRCLE_BLOB_ID, encrypted, now],
             )
             .map_err(|e| AppError::Storage(format!("Failed to store trusted circle: {e}")))?;
+        }
         self.set_flag("trusted_circle_state", "complete")
     }
 
@@ -483,15 +499,16 @@ impl EncryptedStore {
 
     /// Decrypts Trusted Circle contacts using the separate AES-256-GCM key (NFR13).
     pub fn get_trusted_contacts(&self, tc_key: &[u8; 32]) -> Result<Vec<TrustedContact>, AppError> {
-        let blob: Option<String> = self
-            .conn
-            .query_row(
+        let blob: Option<String> = {
+            let conn = self.conn()?;
+            conn.query_row(
                 "SELECT encrypted_payload FROM trusted_circle_blobs WHERE id = ?1",
                 params![TRUSTED_CIRCLE_BLOB_ID],
                 |row| row.get(0),
             )
             .optional()
-            .map_err(|e| AppError::Storage(format!("Failed to read trusted circle: {e}")))?;
+            .map_err(|e| AppError::Storage(format!("Failed to read trusted circle: {e}")))?
+        };
 
         let Some(encoded) = blob else {
             return Ok(Vec::new());
@@ -519,8 +536,8 @@ impl EncryptedStore {
         notes: Option<String>,
     ) -> Result<(), AppError> {
         let sanitized_notes = notes.map(|n| n.trim().chars().take(200).collect::<String>());
-        let original: Option<String> = self
-            .conn
+        let conn = self.conn()?;
+        let original: Option<String> = conn
             .query_row(
                 "SELECT emotion_detected FROM check_in_records WHERE id = ?1",
                 params![check_in_id],
@@ -533,19 +550,18 @@ impl EncryptedStore {
             .ok_or_else(|| AppError::Validation(format!("Check-in {check_in_id} not found")))?;
         let was_corrected = original_label != confirmed_emotion.as_str();
 
-        self.conn
-            .execute(
-                "UPDATE check_in_records
-                 SET confirmed_emotion = ?1, is_confirmed = 1, was_corrected = ?2, user_notes = ?3
-                 WHERE id = ?4",
-                params![
-                    confirmed_emotion.as_str(),
-                    i32::from(was_corrected),
-                    sanitized_notes,
-                    check_in_id
-                ],
-            )
-            .map_err(|e| AppError::Storage(format!("Failed to confirm check-in: {e}")))?;
+        conn.execute(
+            "UPDATE check_in_records
+             SET confirmed_emotion = ?1, is_confirmed = 1, was_corrected = ?2, user_notes = ?3
+             WHERE id = ?4",
+            params![
+                confirmed_emotion.as_str(),
+                i32::from(was_corrected),
+                sanitized_notes,
+                check_in_id
+            ],
+        )
+        .map_err(|e| AppError::Storage(format!("Failed to confirm check-in: {e}")))?;
         Ok(())
     }
 
@@ -555,25 +571,26 @@ impl EncryptedStore {
         entity_id: &str,
         payload_json: &str,
     ) -> Result<(), AppError> {
-        self.conn
-            .execute(
-                "INSERT INTO sync_queue (entity_type, entity_id, payload_json, created_at)
-                 VALUES (?1, ?2, ?3, ?4)",
-                params![entity_type, entity_id, payload_json, Utc::now().to_rfc3339()],
-            )
-            .map_err(|e| AppError::Storage(format!("Failed to enqueue sync op: {e}")))?;
+        let conn = self.conn()?;
+        conn.execute(
+            "INSERT INTO sync_queue (entity_type, entity_id, payload_json, created_at)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![entity_type, entity_id, payload_json, Utc::now().to_rfc3339()],
+        )
+        .map_err(|e| AppError::Storage(format!("Failed to enqueue sync op: {e}")))?;
         Ok(())
     }
 
     /// Atomic boot snapshot used by Svelte router guards (replaces Flutter's fragile provider chain).
     pub fn bootstrap_state(&self, is_authenticated: bool) -> Result<AppBootstrapState, AppError> {
-        let profile: Option<String> = self
-            .conn
-            .query_row("SELECT auth_method FROM user_profiles LIMIT 1", [], |row| {
+        let profile: Option<String> = {
+            let conn = self.conn()?;
+            conn.query_row("SELECT auth_method FROM user_profiles LIMIT 1", [], |row| {
                 row.get(0)
             })
             .optional()
-            .map_err(|e| AppError::Storage(format!("Failed to check user profile: {e}")))?;
+            .map_err(|e| AppError::Storage(format!("Failed to check user profile: {e}")))?
+        };
 
         let auth_method = profile.as_deref().map(|m| {
             if m == "biometric" {
