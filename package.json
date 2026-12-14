@@ -1,0 +1,24 @@
+{
+  "name": "moodvoice-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "MoodVoice cross-device monorepo (Tauri 2 + Svelte 5 + dot-stash + StencilJS + Rust Core + Axum API)",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build:theme": "pnpm --filter @moodvoice/theme build",
+    "build:ui": "pnpm --filter @moodvoice/ui build",
+    "build:web": "pnpm --filter @moodvoice/app build",
+    "build:all": "pnpm build:theme && pnpm build:ui && pnpm build:web",
+    "dev:web": "pnpm --filter @moodvoice/app dev",
+    "dev:tauri": "pnpm --filter @moodvoice/app tauri:dev",
+    "test:theme": "pnpm --filter @moodvoice/theme test",
+    "test:ui": "pnpm --filter @moodvoice/ui test",
+    "test:web": "pnpm --filter @moodvoice/app test",
+    "test:rust": "cargo test --workspace",
+    "test": "pnpm test:theme && pnpm test:ui && pnpm test:web && pnpm test:rust",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

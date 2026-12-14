@@ -1,0 +1,137 @@
+@use './tokens' as ds;
+
+// Base MoodVoice surfaces, neuromorphic depth & adaptive tone scopes.
+// Standard (score 6-10) -> Neutral (score 3-5) -> Clinical (score 1-2 or crisis)
+
+:root,
+[data-theme='dark'] {
+  --mv-bg-primary: #121212;
+  --mv-bg-surface: #1e1e1e;
+  --mv-bg-card: #252525;
+  --mv-bg-elevated: #2c2c2c;
+  --mv-text-primary: #f5f5f5;
+  --mv-text-secondary: #a8a8a8;
+  --mv-text-tertiary: #7c7c7c;
+  --mv-border-subtle: #333333;
+
+  // Neuromorphic depth (dark theme)
+  --mv-shadow-raised: 6px 6px 14px rgb(0 0 0 / 55%), -4px -4px 10px rgb(255 255 255 / 4%);
+  --mv-shadow-inset: inset 4px 4px 10px rgb(0 0 0 / 60%), inset -3px -3px 8px rgb(255 255 255 / 3%);
+  --mv-shadow-soft: 4px 4px 10px rgb(0 0 0 / 45%), -2px -2px 8px rgb(255 255 255 / 3%);
+
+  // Readiness semantic tones (calm, non-alarming)
+  --mv-readiness-low: #cf6666;
+  --mv-readiness-medium: #d4a359;
+  --mv-readiness-high: #5b9a8b;
+
+  // Crisis access colors
+  --mv-crisis-bg: #3b1719;
+  --mv-crisis-border: #cf6666;
+  --mv-crisis-text: #fde2e2;
+
+  // Adaptive motion & density defaults (Standard tone)
+  --mv-motion-duration: 250ms;
+  --mv-visual-intensity: 1;
+
+  // Safe area defaults (overridden by mobile WebView env())
+  --mv-safe-top: env(safe-area-inset-top, 0px);
+  --mv-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --mv-safe-left: env(safe-area-inset-left, 0px);
+  --mv-safe-right: env(safe-area-inset-right, 0px);
+}
+
+// Light Neuromorphic theme (per ux-design-directions.html)
+[data-theme='light'] {
+  --mv-bg-primary: #e8e4e1;
+  --mv-bg-surface: #f2efec;
+  --mv-bg-card: #f7f5f3;
+  --mv-bg-elevated: #ffffff;
+  --mv-text-primary: #2d3436;
+  --mv-text-secondary: #5a626b;
+  --mv-text-tertiary: #76808a;
+  --mv-border-subtle: #d4cfc9;
+
+  --mv-shadow-raised: 6px 6px 12px rgb(0 0 0 / 8%), -6px -6px 12px rgb(255 255 255 / 90%);
+  --mv-shadow-inset: inset 4px 4px 8px rgb(0 0 0 / 6%), inset -4px -4px 8px rgb(255 255 255 / 80%);
+  --mv-shadow-soft: 4px 4px 10px rgb(0 0 0 / 5%), -4px -4px 10px rgb(255 255 255 / 80%);
+
+  --mv-crisis-bg: #fceaea;
+  --mv-crisis-border: #b84444;
+  --mv-crisis-text: #5e1919;
+
+  --ds-color-primary-base: #7d9d8c;
+  --ds-color-primary-dark: #5e7e6d;
+  --ds-color-primary-darker: #3f594b;
+  --ds-color-primary-light: #9bb5a7;
+  --ds-color-gray-white: #f7f5f3;
+  --ds-color-gray-darkest: #2d3436;
+  --ds-color-gray-dark: #5a626b;
+  --ds-color-gray-light: #e8e4e1;
+  --ds-color-gray-base: #d4cfc9;
+
+  @include ds.ds-tokens(colorset);
+}
+
+// Adaptive Tone: Standard (Readiness 6-10)
+[data-tone='standard'] {
+  --mv-motion-duration: 250ms;
+  --mv-visual-intensity: 1;
+}
+
+// Adaptive Tone: Neutral (Readiness 3-5 — warmer, gentler, measured)
+[data-tone='neutral'] {
+  --ds-color-primary-base: #b89872;
+  --ds-color-primary-dark: #9c7d59;
+  --ds-color-primary-light: #d1b898;
+  --mv-motion-duration: 400ms;
+  --mv-visual-intensity: 0.78;
+
+  @include ds.ds-tokens(colorset);
+}
+
+// Adaptive Tone: Clinical (Readiness 1-2 or crisis — muted, maximum clarity, zero decoration)
+[data-tone='clinical'] {
+  --ds-color-primary-base: #6e879c;
+  --ds-color-primary-dark: #556d80;
+  --ds-color-primary-light: #93a8ba;
+  --mv-motion-duration: 500ms;
+  --mv-visual-intensity: 0.6;
+  --mv-shadow-raised: 0 1px 3px rgb(0 0 0 / 35%);
+  --mv-shadow-soft: 0 1px 2px rgb(0 0 0 / 25%);
+
+  @include ds.ds-tokens(colorset);
+}
+
+html,
+body {
+  background-color: var(--mv-bg-primary);
+  color: var(--mv-text-primary);
+  min-height: 100%;
+  transition:
+    background-color var(--mv-motion-duration) ease,
+    color var(--mv-motion-duration) ease;
+}
+
+// Align form fields & surfaces with MoodVoice dark/light polarity
+input:not([type='checkbox'], [type='radio'], [type='range']),
+select,
+textarea {
+  background-color: var(--mv-bg-card);
+  color: var(--mv-text-primary);
+  border-color: var(--mv-border-subtle);
+}
+
+.mv-surface {
+  background-color: var(--mv-bg-surface);
+  border: 1px solid var(--mv-border-subtle);
+  border-radius: 16px;
+  box-shadow: var(--mv-shadow-raised);
+}
+
+.mv-card {
+  background-color: var(--mv-bg-card);
+  border: 1px solid var(--mv-border-subtle);
+  border-radius: 14px;
+  box-shadow: var(--mv-shadow-soft);
+  padding: ds.ds-spacing(5);
+}

@@ -1,0 +1,55 @@
+@use './tokens' as ds;
+
+// Custom skins for MoodVoice Light-DOM Web Components (mv-*).
+// Mirrors dot-stash convention: structural CSS in component, visual tokens in theme.
+
+mv-readiness-ring {
+  --mv-ring-track: var(--mv-border-subtle);
+  --mv-ring-fill: var(--ds-color-primary-base);
+  --mv-ring-bg: var(--mv-bg-card);
+  --mv-ring-shadow: var(--mv-shadow-raised);
+  --mv-ring-inset: var(--mv-shadow-inset);
+}
+
+mv-voice-orb {
+  --mv-orb-bg: var(--mv-bg-card);
+  --mv-orb-accent: var(--ds-color-primary-base);
+  --mv-orb-shadow: var(--mv-shadow-raised);
+  --mv-orb-shadow-active: var(--mv-shadow-inset);
+}
+
+mv-voice-waveform {
+  --mv-wave-bar: var(--ds-color-primary-base);
+  --mv-wave-bar-muted: var(--mv-border-subtle);
+}
+
+mv-coach-card {
+  --mv-coach-bg: var(--mv-bg-card);
+  --mv-coach-border: var(--mv-border-subtle);
+  --mv-coach-accent: var(--ds-color-primary-base);
+  --mv-coach-shadow: var(--mv-shadow-soft);
+}
+
+mv-crisis-dock {
+  --mv-crisis-dock-bg: var(--mv-crisis-bg);
+  --mv-crisis-dock-border: var(--mv-crisis-border);
+  --mv-crisis-dock-text: var(--mv-crisis-text);
+}
+
+mv-pin-pad {
+  --mv-pin-key-bg: var(--mv-bg-card);
+  --mv-pin-key-border: var(--mv-border-subtle);
+  --mv-pin-key-shadow: var(--mv-shadow-soft);
+  --mv-pin-dot-active: var(--ds-color-primary-base);
+}
+
+// Minimum 48px accessible touch targets for primary interactive triggers (NFR30 / WCAG 2.1 AA)
+.mv-touch-target {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+.mv-crisis-target {
+  min-width: 56px;
+  min-height: 56px;
+}
