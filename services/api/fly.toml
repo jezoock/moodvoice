@@ -1,0 +1,25 @@
+# Fly.io deployment manifest for MoodVoice Cloud API (EU Paris region by default)
+app = "moodvoice-api"
+primary_region = "cdg"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8085"
+  RUST_LOG = "info"
+  REQUIRE_AUTH_FOR_SER = "true"
+
+[http_service]
+  internal_port = 8085
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "3s"
+    grace_period = "5s"
+    method = "GET"
+    path = "/health"

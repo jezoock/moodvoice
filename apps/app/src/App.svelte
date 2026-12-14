@@ -7,11 +7,15 @@
   import ResearchConsentScreen from './features/consent/ResearchConsentScreen.svelte';
   import CrisisScreen from './features/crisis/CrisisScreen.svelte';
   import DisclaimersScreen from './features/disclaimers/DisclaimersScreen.svelte';
+  import HistoryScreen from './features/history/HistoryScreen.svelte';
   import HomeScreen from './features/home/HomeScreen.svelte';
   import OnboardingScreen from './features/onboarding/OnboardingScreen.svelte';
+  import SettingsScreen from './features/settings/SettingsScreen.svelte';
   import TrustedCircleSetupScreen from './features/trusted-circle/TrustedCircleSetupScreen.svelte';
   import { appStore } from './lib/stores/app.svelte';
   import { isTauriRuntime, type ToneLevel } from './lib/tauri/client';
+
+  let showOfflineDetails = $state(false);
 
   $effect(() => {
     document.documentElement.dataset.theme = appStore.theme;
@@ -21,11 +25,39 @@
 
   onMount(() => {
     appStore.init();
+
+    const onOnline = () => {
+      appStore.handleNetworkChange(true);
+    };
+    const onOffline = () => {
+      appStore.handleNetworkChange(false);
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
   });
 
   const isUnlockedDashboard = $derived(
     Boolean(appStore.boot?.isAuthenticated && appStore.boot?.hasCompletedFirstCheckIn),
   );
+
+  const syncPillLabel = $derived.by(() => {
+    if (appStore.isSyncing) return 'Syncing…';
+    if (appStore.isOffline) {
+      return appStore.syncStatus.pendingCount > 0
+        ? `Offline · ${appStore.syncStatus.pendingCount} queued`
+        : 'Offline Mode';
+    }
+    if (appStore.syncStatus.isSignedIn) {
+      return appStore.syncStatus.pendingCount > 0
+        ? `Online · ${appStore.syncStatus.pendingCount} pending`
+        : 'Synced';
+    }
+    return 'Local Vault';
+  });
 </script>
 
 <div class="mv-app-frame">
@@ -35,6 +67,16 @@
         MoodVoice
       </button>
       <ds-badge type="info">{isTauriRuntime() ? 'Tauri 2' : 'Web Preview'}</ds-badge>
+      <button
+        type="button"
+        class="mv-status-pill"
+        class:mv-status-pill--offline={appStore.isOffline}
+        aria-expanded={showOfflineDetails}
+        onclick={() => (showOfflineDetails = !showOfflineDetails)}
+      >
+        <span class="mv-status-dot" aria-hidden="true"></span>
+        {syncPillLabel}
+      </button>
     </div>
 
     <div class="mv-topbar__right">
@@ -80,6 +122,53 @@
     </div>
   </header>
 
+  {#if showOfflineDetails}
+    <aside class="mv-offline-drawer" aria-label="Connectivity and feature availability">
+      <div class="mv-offline-drawer__inner mv-surface">
+        <div class="mv-section-header">
+          <strong>
+            {appStore.isOffline ? 'Offline Mode — Graceful Degradation' : 'Connectivity & Sync Status'}
+          </strong>
+          <button
+            type="button"
+            class="mv-btn"
+            onclick={() => (showOfflineDetails = false)}
+          >
+            Close
+          </button>
+        </div>
+        <ul class="mv-bullet-list">
+          <li>
+            <strong>Voice check-ins:</strong>
+            {appStore.isOffline
+              ? 'Edge on-device processing active (cloud SER unavailable).'
+              : 'Edge & Cloud processing available per your consent.'}
+          </li>
+          <li>
+            <strong>Cross-device sync:</strong>
+            {appStore.isOffline
+              ? `${appStore.syncStatus.pendingCount} item(s) queued safely in SQLCipher until online.`
+              : appStore.syncStatus.isSignedIn
+                ? `Connected as ${appStore.syncStatus.cloudEmail}.`
+                : 'Local-only mode. Sign in under Settings to sync across devices.'}
+          </li>
+          <li>
+            <strong>Trusted Circle &amp; Crisis hotlines:</strong>
+            {appStore.isOffline
+              ? 'Manual 1-tap Call & SMS always available offline; automatic alerts require connectivity.'
+              : 'Full offline cache + online updates active.'}
+          </li>
+          <li>
+            <strong>Pattern insights:</strong>
+            {appStore.isOffline
+              ? 'Cached local insights shown; new cloud analysis resumes online.'
+              : 'Up to date.'}
+          </li>
+        </ul>
+      </div>
+    </aside>
+  {/if}
+
   <div class="mv-workspace" class:mv-workspace--with-nav={isUnlockedDashboard}>
     {#if isUnlockedDashboard}
       <nav class="mv-nav" aria-label="Primary navigation">
@@ -98,6 +187,22 @@
           onclick={() => appStore.navigate('/check-in')}
         >
           Check-In
+        </button>
+        <button
+          type="button"
+          class="mv-nav__item mv-touch-target"
+          class:mv-nav__item--active={appStore.effectiveRoute === '/history'}
+          onclick={() => appStore.navigate('/history')}
+        >
+          History
+        </button>
+        <button
+          type="button"
+          class="mv-nav__item mv-touch-target"
+          class:mv-nav__item--active={appStore.effectiveRoute === '/settings'}
+          onclick={() => appStore.navigate('/settings')}
+        >
+          Sync
         </button>
         <button
           type="button"
@@ -137,6 +242,10 @@
         <VoiceCheckInScreen isFirstCheckIn={true} />
       {:else if appStore.effectiveRoute === '/check-in'}
         <VoiceCheckInScreen />
+      {:else if appStore.effectiveRoute === '/history'}
+        <HistoryScreen />
+      {:else if appStore.effectiveRoute === '/settings'}
+        <SettingsScreen />
       {:else}
         <HomeScreen />
       {/if}
@@ -182,6 +291,50 @@
     cursor: pointer;
   }
 
+  .mv-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--mv-border-subtle);
+    background: var(--mv-bg-card);
+    color: var(--mv-text-secondary);
+    padding: 0.3rem 0.7rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .mv-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--ds-color-primary-base);
+  }
+
+  .mv-status-pill--offline {
+    border-color: var(--ds-color-warning-base, #e0a853);
+    color: var(--mv-text-primary);
+  }
+
+  .mv-status-pill--offline .mv-status-dot {
+    background: var(--ds-color-warning-base, #e0a853);
+  }
+
+  .mv-offline-drawer {
+    width: 100%;
+    max-width: 1040px;
+    margin: 0.75rem auto 0;
+    padding: 0 1.25rem;
+  }
+
+  .mv-offline-drawer__inner {
+    padding: 1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
   .mv-workspace {
     flex: 1;
     width: 100%;
@@ -203,12 +356,12 @@
 
   .mv-nav {
     display: flex;
-    gap: 0.5rem;
+    gap: 0.35rem;
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
-    padding: 0.5rem 1rem calc(0.5rem + var(--mv-safe-bottom, 0px));
+    padding: 0.5rem 0.75rem calc(0.5rem + var(--mv-safe-bottom, 0px));
     background: var(--mv-bg-surface);
     border-top: 1px solid var(--mv-border-subtle);
     z-index: 20;
@@ -233,7 +386,7 @@
     background: transparent;
     color: var(--mv-text-secondary);
     border-radius: 10px;
-    padding: 0.6rem 1rem;
+    padding: 0.55rem 0.85rem;
     font-weight: 500;
     cursor: pointer;
     text-align: left;
@@ -451,7 +604,7 @@
     color: var(--mv-text-primary);
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: 0.35rem;
     cursor: pointer;
   }
 

@@ -6,6 +6,7 @@ pub mod emotion;
 pub mod hotlines;
 pub mod keystore;
 pub mod mfcc;
+pub mod sync;
 
 use std::path::Path;
 use std::time::Instant;
@@ -20,7 +21,7 @@ pub use audio::{
 };
 pub use cloud::{CloudSerClient, process_audio_with_preference};
 pub use crypto::{decrypt_trusted_circle, encrypt_trusted_circle, hash_pin, verify_pin};
-pub use db::EncryptedStore;
+pub use db::{CloudSession, EncryptedStore};
 pub use emotion::{
     EmotionDetectionResult, EmotionDetector, TractEmotionDetector, calculate_baseline,
     generate_coach_response,
@@ -28,6 +29,7 @@ pub use emotion::{
 pub use hotlines::crisis_hotlines;
 pub use keystore::{KeyProvider, MemoryKeyProvider, OsKeyProvider, VaultKeys};
 pub use mfcc::{MfccConfig, MfccExtractor};
+pub use sync::CloudSyncClient;
 
 /// Synthesizes a short 16 kHz harmonic sample when running guided demo / desktop preview check-in
 /// without a live hardware microphone available.

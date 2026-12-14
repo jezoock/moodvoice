@@ -9,12 +9,21 @@ mv-shared.workspace = true
 mv-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+chrono.workspace = true
+uuid.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 axum = "0.8"
 tower-http = { version = "0.6", features = ["cors", "trace"] }
 base64 = "0.22"
+argon2 = "0.5"
+jsonwebtoken = "9"
+sha2 = "0.10"
+hex = "0.4"
+rand = "0.8"
+async-trait = "0.1"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "migrate", "macros"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

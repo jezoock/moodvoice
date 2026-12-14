@@ -5,13 +5,13 @@ use std::sync::Mutex;
 
 use audio::NativeAudioRecorder;
 use mv_core::{
-    AudioBuffer, CloudSerClient, EncryptedStore, KeyProvider, OsKeyProvider, VaultKeys,
-    process_audio_with_preference,
+    AudioBuffer, CloudSerClient, CloudSyncClient, EncryptedStore, KeyProvider, OsKeyProvider,
+    VaultKeys, process_audio_with_preference,
 };
 use mv_shared::{
-    AppBootstrapState, AppError, CheckInRecord, CheckInSubmissionResult, ConsentRecord,
-    CrisisHotline, Emotion, PinVerifyResult, PocStatusReport, ProcessingPreference,
-    RecordingStatus, TrustedContact,
+    AppBootstrapState, AppError, CachedPatternSummary, CheckInRecord, CheckInSubmissionResult,
+    ConsentRecord, CrisisHotline, Emotion, PinVerifyResult, PocStatusReport, ProcessingPreference,
+    RecordingStatus, SyncStatus, TrustedContact,
 };
 use tauri::{AppHandle, Manager, State};
 
@@ -67,9 +67,35 @@ fn open_store(
     Ok((store, keys))
 }
 
-fn resolve_cloud_client() -> Option<CloudSerClient> {
-    let url = std::env::var("MOODVOICE_API_URL").unwrap_or_else(|_| DEFAULT_API_URL.to_string());
-    CloudSerClient::new(url).ok()
+fn resolve_api_url(store: &EncryptedStore, override_url: Option<&str>) -> String {
+    if let Some(u) = override_url.map(str::trim).filter(|s| !s.is_empty()) {
+        return u.to_string();
+    }
+    if let Ok(Some(session)) = store.load_cloud_session()
+        && !session.api_url.trim().is_empty()
+    {
+        return session.api_url;
+    }
+    std::env::var("MOODVOICE_API_URL").unwrap_or_else(|_| DEFAULT_API_URL.to_string())
+}
+
+fn resolve_cloud_client(store: &EncryptedStore) -> Option<CloudSerClient> {
+    let url = resolve_api_url(store, None);
+    let token = store
+        .load_cloud_session()
+        .ok()
+        .flatten()
+        .map(|s| s.access_token);
+    CloudSerClient::new(url)
+        .ok()
+        .map(|c| c.with_bearer_token(token))
+}
+
+fn resolve_sync_client(
+    store: &EncryptedStore,
+    override_url: Option<&str>,
+) -> Result<CloudSyncClient, AppError> {
+    CloudSyncClient::new(resolve_api_url(store, override_url))
 }
 
 fn is_session_authenticated(state: &AppSessionState) -> Result<bool, AppError> {
@@ -249,7 +275,16 @@ fn acknowledge_disclaimers(
 }
 
 #[tauri::command]
-fn get_crisis_hotlines(country_code: Option<String>) -> Vec<CrisisHotline> {
+fn get_crisis_hotlines(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    country_code: Option<String>,
+) -> Vec<CrisisHotline> {
+    if let Ok((store, _)) = open_store(&app, &state)
+        && let Ok(cached) = store.get_cached_hotlines(country_code.as_deref())
+    {
+        return cached;
+    }
     mv_core::crisis_hotlines(country_code.as_deref())
 }
 
@@ -291,7 +326,7 @@ async fn stop_and_analyze_native_recording(
 ) -> Result<CheckInSubmissionResult, AppError> {
     let audio = state.recorder.stop()?;
     let (store, _) = open_store(&app, &state)?;
-    let cloud = resolve_cloud_client();
+    let cloud = resolve_cloud_client(&store);
 
     match process_audio_with_preference(&store, &audio, cloud.as_ref(), false).await {
         Ok(result) => {
@@ -317,7 +352,7 @@ async fn analyze_pcm_check_in(
 ) -> Result<CheckInSubmissionResult, AppError> {
     let audio = AudioBuffer::new(samples, sample_rate as usize, duration_ms)?;
     let (store, _) = open_store(&app, &state)?;
-    let cloud = resolve_cloud_client();
+    let cloud = resolve_cloud_client(&store);
 
     match process_audio_with_preference(&store, &audio, cloud.as_ref(), false).await {
         Ok(result) => {
@@ -340,7 +375,7 @@ async fn retry_pending_check_in(
 ) -> Result<CheckInSubmissionResult, AppError> {
     let audio = take_pending_audio(&state)?;
     let (store, _) = open_store(&app, &state)?;
-    let cloud = resolve_cloud_client();
+    let cloud = resolve_cloud_client(&store);
 
     match process_audio_with_preference(&store, &audio, cloud.as_ref(), use_edge_fallback).await {
         Ok(result) => {
@@ -366,7 +401,7 @@ async fn perform_check_in(
     let demo_samples = mv_core::synthesize_demo_voice_pcm(16_000, duration_ms.max(1000), 185.0);
     let audio = AudioBuffer::new(demo_samples, 16_000, duration_ms.max(1000))?;
     let (store, _) = open_store(&app, &state)?;
-    let cloud = resolve_cloud_client();
+    let cloud = resolve_cloud_client(&store);
 
     match process_audio_with_preference(&store, &audio, cloud.as_ref(), false).await {
         Ok(result) => {
@@ -400,6 +435,86 @@ fn get_recent_check_ins(
 ) -> Result<Vec<CheckInRecord>, AppError> {
     let (store, _) = open_store(&app, &state)?;
     store.recent_check_ins(limit.unwrap_or(10))
+}
+
+#[tauri::command]
+fn get_check_in_history(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    days: Option<u32>,
+) -> Result<Vec<CheckInRecord>, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    store.check_ins_within_days(days.unwrap_or(7))
+}
+
+#[tauri::command]
+fn get_cached_pattern_summary(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    days: Option<u32>,
+    is_online: Option<bool>,
+) -> Result<CachedPatternSummary, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    store.cached_pattern_summary(days.unwrap_or(7), is_online.unwrap_or(true))
+}
+
+#[tauri::command]
+async fn get_sync_status(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+) -> Result<SyncStatus, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    let client = resolve_sync_client(&store, None)?;
+    let is_online = client.check_health().await;
+    client.status(&store, is_online)
+}
+
+#[tauri::command]
+async fn cloud_register(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    email: String,
+    password: String,
+    device_name: String,
+    api_url: Option<String>,
+) -> Result<SyncStatus, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    let client = resolve_sync_client(&store, api_url.as_deref())?;
+    client.register(&store, &email, &password, &device_name).await
+}
+
+#[tauri::command]
+async fn cloud_login(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    email: String,
+    password: String,
+    device_name: String,
+    api_url: Option<String>,
+) -> Result<SyncStatus, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    let client = resolve_sync_client(&store, api_url.as_deref())?;
+    client.login(&store, &email, &password, &device_name).await
+}
+
+#[tauri::command]
+async fn cloud_logout(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+) -> Result<SyncStatus, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    let client = resolve_sync_client(&store, None)?;
+    client.logout(&store).await
+}
+
+#[tauri::command]
+async fn trigger_sync_now(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+) -> Result<SyncStatus, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    let client = resolve_sync_client(&store, None)?;
+    client.sync_now(&store).await
 }
 
 #[tauri::command]
@@ -442,6 +557,13 @@ pub fn run() {
             perform_check_in,
             confirm_check_in,
             get_recent_check_ins,
+            get_check_in_history,
+            get_cached_pattern_summary,
+            get_sync_status,
+            cloud_register,
+            cloud_login,
+            cloud_logout,
+            trigger_sync_now,
             run_poc_pipeline
         ])
         .run(tauri::generate_context!())

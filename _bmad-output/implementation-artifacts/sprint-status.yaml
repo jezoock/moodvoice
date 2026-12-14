@@ -113,12 +113,12 @@ development_status:
   epic-6-retrospective: optional
 
   # Epic 7: Offline Resilience
-  epic-7: backlog
-  7-1-offline-check-in-history: backlog
-  7-2-offline-readiness-history: backlog
-  7-3-offline-pattern-insights: backlog
-  7-4-offline-trusted-circle-access: backlog
-  7-5-offline-status-indicator: backlog
-  7-6-automatic-data-sync: backlog
-  7-7-cached-crisis-resources: backlog
+  epic-7: done
+  7-1-offline-check-in-history: done
+  7-2-offline-readiness-history: done
+  7-3-offline-pattern-insights: done
+  7-4-offline-trusted-circle-access: done
+  7-5-offline-status-indicator: done
+  7-6-automatic-data-sync: done
+  7-7-cached-crisis-resources: done
   epic-7-retrospective: optional

@@ -17,6 +17,10 @@
     hotlines = await getCrisisHotlines(code);
   }
 
+  function cleanPhone(phone: string): string {
+    return phone.replaceAll(/\s+/g, '');
+  }
+
   onMount(async () => {
     await loadHotlines(country);
     try {
@@ -33,7 +37,7 @@
     <h1 id="crisis-heading">You don't have to face this alone</h1>
     <p class="mv-muted">
       If you are in immediate danger or having thoughts of harming yourself, reach out right now.
-      All options below connect in one tap.
+      All hotline numbers and your Trusted Circle are cached locally and connect in one tap.
     </p>
   </header>
 
@@ -68,17 +72,43 @@
 
   {#if contacts.length > 0}
     <div class="mv-card">
-      <h2>Your Trusted Circle</h2>
+      <div class="mv-section-header">
+        <h2>Your Trusted Circle</h2>
+        <ds-badge type="info">Local AES-256-GCM</ds-badge>
+      </div>
+      {#if appStore.isOffline}
+        <p class="mv-muted">
+          Offline mode: you can call or text your contacts directly below. Automatic server
+          notifications resume once connectivity returns.
+        </p>
+      {/if}
       <div class="mv-hotline-list">
         {#each contacts as c (c.id)}
-          <button
-            type="button"
-            class="mv-hotline-btn mv-touch-target"
-            onclick={() => openExternalUri(`tel:${c.phone.replaceAll(/\s+/g, '')}`)}
-          >
-            <strong>Call {c.name} ({c.relationship})</strong>
+          <div class="mv-hotline-btn">
+            <strong>{c.name} ({c.relationship})</strong>
             <span class="mv-muted">{c.phone}</span>
-          </button>
+            <div class="mv-button-row">
+              <button
+                type="button"
+                class="mv-btn mv-btn--primary mv-touch-target"
+                onclick={() => openExternalUri(`tel:${cleanPhone(c.phone)}`)}
+              >
+                Call {c.name}
+              </button>
+              <button
+                type="button"
+                class="mv-btn mv-touch-target"
+                onclick={() =>
+                  openExternalUri(
+                    `sms:${cleanPhone(c.phone)}?body=${encodeURIComponent(
+                      "Hi, I'm having a rough moment and could use some support.",
+                    )}`,
+                  )}
+              >
+                Send SMS
+              </button>
+            </div>
+          </div>
         {/each}
       </div>
     </div>

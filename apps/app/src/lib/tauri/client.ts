@@ -30,6 +30,7 @@ export const ALL_EMOTIONS: Emotion[] = [
 
 export interface CheckInRecord {
   id: number;
+  clientUuid: string;
   readinessScore: number;
   emotionDetected: Emotion;
   processingType: ProcessingPreference;
@@ -44,6 +45,26 @@ export interface CheckInRecord {
   wasCorrected: boolean;
   userNotes: string | null;
   toneLevel: ToneLevel;
+}
+
+export interface SyncStatus {
+  isOnline: boolean;
+  isSignedIn: boolean;
+  cloudEmail: string | null;
+  cloudApiUrl: string;
+  pendingCount: number;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+}
+
+export interface CachedPatternSummary {
+  periodDays: number;
+  checkInCount: number;
+  averageReadiness: number | null;
+  dominantEmotion: Emotion | null;
+  trendDirection: 'improving' | 'steady' | 'dipping' | 'insufficient_data' | string;
+  note: string;
+  generatedAt: string;
 }
 
 export interface BaselineComparison {
@@ -130,12 +151,21 @@ export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
-// In-memory browser preview store so the full Epic 1 funnel can be tested in `pnpm dev:web`.
+// In-memory browser preview store so the full Epic 1-2 & Epic 7 flows can be tested in `pnpm dev:web`.
 const previewStore = {
   pin: null as string | null,
   failedAttempts: 0,
   contacts: [] as TrustedContact[],
   checkIns: [] as CheckInRecord[],
+  sync: {
+    isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    isSignedIn: false,
+    cloudEmail: null,
+    cloudApiUrl: 'http://localhost:8085',
+    pendingCount: 0,
+    lastSyncedAt: null,
+    lastError: null,
+  } as SyncStatus,
   boot: {
     hasProfile: false,
     authMethod: null,
@@ -399,6 +429,7 @@ export async function performCheckIn(durationMs: number): Promise<CheckInSubmiss
     const id = previewStore.checkIns.length + 1;
     const record: CheckInRecord = {
       id,
+      clientUuid: crypto.randomUUID(),
       readinessScore: 7,
       emotionDetected: 'calm',
       processingType: previewStore.boot.processingPreference ?? 'edge',
@@ -416,6 +447,7 @@ export async function performCheckIn(durationMs: number): Promise<CheckInSubmiss
       toneLevel: 'standard',
     };
     previewStore.checkIns.unshift(record);
+    previewStore.sync.pendingCount += 1;
     previewStore.boot.hasCompletedFirstCheckIn = true;
     previewStore.boot.latestCheckIn = record;
     const sampleCount = previewStore.checkIns.length;
@@ -457,6 +489,135 @@ export async function confirmCheckIn(
 export async function getRecentCheckIns(limit = 10): Promise<CheckInRecord[]> {
   if (!isTauriRuntime()) return structuredClone(previewStore.checkIns.slice(0, limit));
   return invoke<CheckInRecord[]>('get_recent_check_ins', { limit });
+}
+
+export async function getCheckInHistory(days = 7): Promise<CheckInRecord[]> {
+  if (!isTauriRuntime()) {
+    const cutoff = Date.now() - days * 24 * 3600 * 1000;
+    return structuredClone(
+      previewStore.checkIns.filter(c => new Date(c.timestamp).getTime() >= cutoff),
+    );
+  }
+  return invoke<CheckInRecord[]>('get_check_in_history', { days });
+}
+
+export async function getCachedPatternSummary(
+  days = 7,
+  isOnline = true,
+): Promise<CachedPatternSummary> {
+  if (!isTauriRuntime()) {
+    const list = await getCheckInHistory(days);
+    if (list.length === 0) {
+      return {
+        periodDays: days,
+        checkInCount: 0,
+        averageReadiness: null,
+        dominantEmotion: null,
+        trendDirection: 'insufficient_data',
+        note: isOnline
+          ? 'Complete a few check-ins to unlock personalized pattern insights.'
+          : 'Offline local cache has no check-ins in this period yet.',
+        generatedAt: new Date().toISOString(),
+      };
+    }
+    const avg = list.reduce((a, b) => a + b.readinessScore, 0) / list.length;
+    return {
+      periodDays: days,
+      checkInCount: list.length,
+      averageReadiness: Math.round(avg * 10) / 10,
+      dominantEmotion: list[0].confirmedEmotion ?? list[0].emotionDetected,
+      trendDirection: 'steady',
+      note: isOnline
+        ? `Computed from ${list.length} local check-in(s) over the last ${days} days.`
+        : `Showing offline cached insights from ${list.length} local check-in(s). Cloud insights resume when online.`,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+  return invoke<CachedPatternSummary>('get_cached_pattern_summary', { days, isOnline });
+}
+
+export async function getSyncStatus(): Promise<SyncStatus> {
+  if (!isTauriRuntime()) {
+    previewStore.sync.isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    return structuredClone(previewStore.sync);
+  }
+  return invoke<SyncStatus>('get_sync_status');
+}
+
+export async function cloudRegister(
+  email: string,
+  password: string,
+  deviceName: string,
+  apiUrl?: string,
+): Promise<SyncStatus> {
+  if (!isTauriRuntime()) {
+    previewStore.sync = {
+      isOnline: true,
+      isSignedIn: true,
+      cloudEmail: email.trim().toLowerCase(),
+      cloudApiUrl: apiUrl?.trim() || previewStore.sync.cloudApiUrl,
+      pendingCount: 0,
+      lastSyncedAt: new Date().toISOString(),
+      lastError: null,
+    };
+    return structuredClone(previewStore.sync);
+  }
+  return invoke<SyncStatus>('cloud_register', {
+    email,
+    password,
+    deviceName,
+    apiUrl: apiUrl?.trim() || null,
+  });
+}
+
+export async function cloudLogin(
+  email: string,
+  password: string,
+  deviceName: string,
+  apiUrl?: string,
+): Promise<SyncStatus> {
+  if (!isTauriRuntime()) {
+    previewStore.sync = {
+      isOnline: true,
+      isSignedIn: true,
+      cloudEmail: email.trim().toLowerCase(),
+      cloudApiUrl: apiUrl?.trim() || previewStore.sync.cloudApiUrl,
+      pendingCount: 0,
+      lastSyncedAt: new Date().toISOString(),
+      lastError: null,
+    };
+    return structuredClone(previewStore.sync);
+  }
+  return invoke<SyncStatus>('cloud_login', {
+    email,
+    password,
+    deviceName,
+    apiUrl: apiUrl?.trim() || null,
+  });
+}
+
+export async function cloudLogout(): Promise<SyncStatus> {
+  if (!isTauriRuntime()) {
+    previewStore.sync.isSignedIn = false;
+    previewStore.sync.cloudEmail = null;
+    previewStore.sync.lastError = null;
+    return structuredClone(previewStore.sync);
+  }
+  return invoke<SyncStatus>('cloud_logout');
+}
+
+export async function triggerSyncNow(): Promise<SyncStatus> {
+  if (!isTauriRuntime()) {
+    const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    previewStore.sync.isOnline = online;
+    if (online && previewStore.sync.isSignedIn) {
+      previewStore.sync.pendingCount = 0;
+      previewStore.sync.lastSyncedAt = new Date().toISOString();
+      previewStore.sync.lastError = null;
+    }
+    return structuredClone(previewStore.sync);
+  }
+  return invoke<SyncStatus>('trigger_sync_now');
 }
 
 export async function runPocPipeline(): Promise<PocStatusReport> {

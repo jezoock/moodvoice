@@ -22,6 +22,7 @@ const CLOUD_TIMEOUT: Duration = Duration::from_secs(4);
 pub struct CloudSerClient {
     base_url: String,
     http: Client,
+    bearer_token: Option<String>,
 }
 
 impl CloudSerClient {
@@ -33,7 +34,13 @@ impl CloudSerClient {
         Ok(Self {
             base_url: base_url.into().trim_end_matches('/').to_string(),
             http,
+            bearer_token: None,
         })
+    }
+
+    pub fn with_bearer_token(mut self, token: Option<String>) -> Self {
+        self.bearer_token = token;
+        self
     }
 
     /// Sends mono 16 kHz PCM bytes to the Axum Cloud SER endpoint without touching disk.
@@ -58,10 +65,11 @@ impl CloudSerClient {
         };
 
         let url = format!("{}/v1/check-ins/analyze", self.base_url);
-        let response = self
-            .http
-            .post(&url)
-            .json(&payload)
+        let mut req = self.http.post(&url).json(&payload);
+        if let Some(ref token) = self.bearer_token {
+            req = req.bearer_auth(token);
+        }
+        let response = req
             .send()
             .await
             .map_err(|e| AppError::Inference(format!("cloud_network_error: {e}")))?;

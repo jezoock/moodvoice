@@ -163,6 +163,8 @@ pub enum AuthMethod {
 #[serde(rename_all = "camelCase")]
 pub struct CheckInRecord {
     pub id: i64,
+    #[serde(default = "Uuid::new_v4")]
+    pub client_uuid: Uuid,
     pub readiness_score: u8,
     pub emotion_detected: Emotion,
     pub processing_type: ProcessingPreference,
@@ -284,6 +286,102 @@ pub struct CheckInSubmissionResult {
     pub used_edge_fallback: bool,
 }
 
+// --- Phase 3: Cloud Auth (NFR12 <= 1h JWT) & Cross-Device Sync (Epic 7) ---
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RegisterRequest {
+    pub email: String,
+    pub password: String,
+    pub device_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LoginRequest {
+    pub email: String,
+    pub password: String,
+    pub device_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RefreshTokenRequest {
+    pub refresh_token: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthTokensResponse {
+    pub user_id: Uuid,
+    pub email: String,
+    pub access_token: String,
+    pub refresh_token: String,
+    pub access_expires_at: DateTime<Utc>,
+    pub refresh_expires_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncConsentEvent {
+    pub processing_preference: ProcessingPreference,
+    pub granted_at: DateTime<Utc>,
+    pub version: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncPreferenceUpdate {
+    pub processing_preference: Option<ProcessingPreference>,
+    pub research_opted_in: Option<bool>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncPushRequest {
+    pub device_id: String,
+    pub check_ins: Vec<CheckInRecord>,
+    pub consents: Vec<SyncConsentEvent>,
+    pub preference_update: Option<SyncPreferenceUpdate>,
+    pub since: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncResponse {
+    pub synced_at: DateTime<Utc>,
+    pub accepted_check_ins: u32,
+    pub check_ins: Vec<CheckInRecord>,
+    pub latest_consent: Option<SyncConsentEvent>,
+    pub server_preferences: Option<SyncPreferenceUpdate>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncStatus {
+    pub is_online: bool,
+    pub is_signed_in: bool,
+    pub cloud_email: Option<String>,
+    pub cloud_api_url: String,
+    pub pending_count: u32,
+    pub last_synced_at: Option<DateTime<Utc>>,
+    pub last_error: Option<String>,
+}
+
+/// Offline-cached emotional readiness & pattern summary (Stories 7.1–7.3).
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CachedPatternSummary {
+    pub period_days: u32,
+    pub check_in_count: u32,
+    pub average_readiness: Option<f64>,
+    pub dominant_emotion: Option<Emotion>,
+    pub trend_direction: String,
+    pub note: String,
+    pub generated_at: DateTime<Utc>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PocStatusReport {
@@ -313,4 +411,8 @@ pub enum AppError {
     Audio(String),
     #[error("ML inference error: {0}")]
     Inference(String),
+    #[error("Network or sync error: {0}")]
+    Network(String),
+    #[error("Rate limit exceeded: {0}")]
+    RateLimited(String),
 }
