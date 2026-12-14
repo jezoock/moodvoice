@@ -1,11 +1,13 @@
 pub mod audio;
 pub mod cloud;
+pub mod crisis;
 pub mod crypto;
 pub mod db;
 pub mod emotion;
 pub mod hotlines;
 pub mod keystore;
 pub mod mfcc;
+pub mod patterns;
 pub mod sync;
 
 use std::path::Path;
@@ -20,6 +22,7 @@ pub use audio::{
     encode_pcm_i16_le, resample_mono, rms_amplitude, wipe_audio_bytes,
 };
 pub use cloud::{CloudSerClient, process_audio_with_preference};
+pub use crisis::{assess_crisis_state, professional_resources};
 pub use crypto::{decrypt_trusted_circle, encrypt_trusted_circle, hash_pin, verify_pin};
 pub use db::{CloudSession, EncryptedStore};
 pub use emotion::{
@@ -29,6 +32,7 @@ pub use emotion::{
 pub use hotlines::crisis_hotlines;
 pub use keystore::{KeyProvider, MemoryKeyProvider, OsKeyProvider, VaultKeys};
 pub use mfcc::{MfccConfig, MfccExtractor};
+pub use patterns::analyze_pattern_intelligence;
 pub use sync::CloudSyncClient;
 
 /// Synthesizes a short 16 kHz harmonic sample when running guided demo / desktop preview check-in

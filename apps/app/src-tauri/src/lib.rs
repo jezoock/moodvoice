@@ -10,8 +10,11 @@ use mv_core::{
 };
 use mv_shared::{
     AppBootstrapState, AppError, CachedPatternSummary, CheckInRecord, CheckInSubmissionResult,
-    ConsentRecord, CrisisHotline, Emotion, PinVerifyResult, PocStatusReport, ProcessingPreference,
-    RecordingStatus, SyncStatus, TrustedContact,
+    ConsentRecord, CrisisAssessment, CrisisAuditEntry, CrisisHotline, CrisisSeverity,
+    DataExportBundle, DataOwnershipSummary, DeleteAccountResult, Emotion, PatternIntelligenceReport,
+    PinVerifyResult, PocStatusReport, ProcessingPreference, ProfessionalResource, RecordingStatus,
+    SyncStatus, TonePreference, TrustedCircleAlertRequest, TrustedCircleAlertResult,
+    TrustedContact,
 };
 use tauri::{AppHandle, Manager, State};
 
@@ -517,6 +520,172 @@ async fn trigger_sync_now(
     client.sync_now(&store).await
 }
 
+// --- Phase 4 Commands: Epics 3 (Patterns), 4 (Safety Net), 5 (Data Ownership) ---
+
+#[tauri::command]
+fn get_pattern_intelligence(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    days: Option<u32>,
+) -> Result<PatternIntelligenceReport, AppError> {
+    let period = days.unwrap_or(30);
+    let (store, _) = open_store(&app, &state)?;
+    let records = store.check_ins_within_days(period)?;
+    Ok(mv_core::analyze_pattern_intelligence(&records, period))
+}
+
+#[tauri::command]
+fn set_tone_preference(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    preference: TonePreference,
+) -> Result<AppBootstrapState, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    store.set_tone_preference(preference)?;
+    store.bootstrap_state(is_session_authenticated(&state)?)
+}
+
+#[tauri::command]
+fn get_crisis_assessment(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+) -> Result<CrisisAssessment, AppError> {
+    let (store, keys) = open_store(&app, &state)?;
+    let recent = store.recent_check_ins(7)?;
+    let contacts = store.get_trusted_contacts(&keys.trusted_circle_key).unwrap_or_default();
+    let tone_pref = store.get_tone_preference()?;
+    let followup_due = store.has_pending_post_crisis_followup()?;
+    Ok(mv_core::assess_crisis_state(&recent, &contacts, tone_pref, followup_due))
+}
+
+#[tauri::command]
+fn respond_im_okay(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    is_okay: bool,
+    note: Option<String>,
+) -> Result<CrisisAuditEntry, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    let event = if is_okay {
+        "im_okay_confirmed"
+    } else {
+        "im_okay_needs_support"
+    };
+    let severity = if is_okay {
+        CrisisSeverity::Elevated
+    } else {
+        CrisisSeverity::High
+    };
+    let details = note
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| {
+            if is_okay {
+                "User confirmed they are safe right now.".to_string()
+            } else {
+                "User requested support from I'm Okay prompt.".to_string()
+            }
+        });
+    store.record_crisis_audit(event, severity, &details)
+}
+
+#[tauri::command]
+fn complete_post_crisis_followup(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    note: Option<String>,
+) -> Result<CrisisAuditEntry, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    let text = note
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "User completed gentle post-crisis follow-up check.".to_string());
+    store.complete_post_crisis_followup(&text)
+}
+
+#[tauri::command]
+async fn notify_trusted_circle(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    message: String,
+    severity: CrisisSeverity,
+    user_confirmed: bool,
+) -> Result<TrustedCircleAlertResult, AppError> {
+    let (store, keys) = open_store(&app, &state)?;
+    let contacts = store.get_trusted_contacts(&keys.trusted_circle_key)?;
+    let client = resolve_sync_client(&store, None)?;
+    client
+        .notify_trusted_circle(
+            &store,
+            &TrustedCircleAlertRequest {
+                contacts,
+                severity,
+                message,
+                user_confirmed,
+            },
+        )
+        .await
+}
+
+#[tauri::command]
+fn get_professional_resources(region: Option<String>) -> Vec<ProfessionalResource> {
+    mv_core::professional_resources(region.as_deref())
+}
+
+#[tauri::command]
+fn get_crisis_audit_logs(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    days: Option<u32>,
+) -> Result<Vec<CrisisAuditEntry>, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    store.get_crisis_audit_logs(days.unwrap_or(90))
+}
+
+#[tauri::command]
+fn get_data_ownership_summary(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+) -> Result<DataOwnershipSummary, AppError> {
+    let (store, keys) = open_store(&app, &state)?;
+    store.data_ownership_summary(&keys.trusted_circle_key)
+}
+
+#[tauri::command]
+fn export_user_data(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    format: String,
+) -> Result<DataExportBundle, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    store.export_user_data(&format)
+}
+
+#[tauri::command]
+fn update_processing_preference(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    preference: ProcessingPreference,
+) -> Result<AppBootstrapState, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    store.save_consent(preference)?;
+    store.bootstrap_state(is_session_authenticated(&state)?)
+}
+
+#[tauri::command]
+async fn delete_all_data(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+) -> Result<DeleteAccountResult, AppError> {
+    let _ = state.recorder.cancel();
+    if let Ok(mut slot) = state.pending_audio.lock() {
+        *slot = None;
+    }
+    let (store, _) = open_store(&app, &state)?;
+    let client = resolve_sync_client(&store, None)?;
+    let result = client.delete_all_data(&store).await?;
+    set_session_authenticated(&state, false)?;
+    Ok(result)
+}
+
 #[tauri::command]
 fn run_poc_pipeline(
     app: AppHandle,
@@ -564,6 +733,18 @@ pub fn run() {
             cloud_login,
             cloud_logout,
             trigger_sync_now,
+            get_pattern_intelligence,
+            set_tone_preference,
+            get_crisis_assessment,
+            respond_im_okay,
+            complete_post_crisis_followup,
+            notify_trusted_circle,
+            get_professional_resources,
+            get_crisis_audit_logs,
+            get_data_ownership_summary,
+            export_user_data,
+            update_processing_preference,
+            delete_all_data,
             run_poc_pipeline
         ])
         .run(tauri::generate_context!())

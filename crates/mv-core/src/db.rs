@@ -5,13 +5,16 @@ use std::sync::{Mutex, MutexGuard};
 use chrono::{DateTime, Duration, Utc};
 use mv_shared::{
     AppBootstrapState, AppError, AuthMethod, AuthTokensResponse, CachedPatternSummary,
-    CheckInRecord, ConsentRecord, CrisisHotline, Emotion, EmotionalIntensity, PinVerifyResult,
-    ProcessingPreference, SyncConsentEvent, SyncPreferenceUpdate, ToneLevel, TrustedContact,
+    CheckInRecord, ConsentRecord, CrisisAuditEntry, CrisisHotline, CrisisSeverity,
+    DataExportBundle, DataOwnershipSummary, Emotion, EmotionalIntensity, PinVerifyResult,
+    ProcessingPreference, SyncConsentEvent, SyncPreferenceUpdate, ToneLevel, TonePreference,
+    TrustedContact,
 };
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::crisis::assess_crisis_state;
 use crate::crypto::{decrypt_trusted_circle, encrypt_trusted_circle, hash_pin, verify_pin};
 use crate::emotion::calculate_baseline;
 use crate::hotlines::crisis_hotlines;
@@ -197,6 +200,14 @@ impl EncryptedStore {
                 id TEXT PRIMARY KEY NOT NULL,
                 payload_json TEXT NOT NULL,
                 updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS crisis_audit_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_type TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                details TEXT NOT NULL,
+                timestamp TEXT NOT NULL
             );",
         )
         .map_err(|e| AppError::Storage(format!("Migration failed: {e}")))?;
@@ -1141,6 +1152,282 @@ impl EncryptedStore {
         Ok(())
     }
 
+    // --- Phase 4: Tone Preferences (3.9), Crisis Audit (4.5/4.8/5.7), Data Ownership (5.1-5.5) ---
+
+    pub fn set_tone_preference(&self, pref: TonePreference) -> Result<(), AppError> {
+        self.set_flag("tone_preference", pref.as_str())
+    }
+
+    pub fn get_tone_preference(&self) -> Result<TonePreference, AppError> {
+        Ok(self
+            .get_flag("tone_preference")?
+            .as_deref()
+            .and_then(TonePreference::from_str_opt)
+            .unwrap_or(TonePreference::Auto))
+    }
+
+    /// Appends a crisis safety event and enforces 90-day audit retention (Story 5.7).
+    pub fn record_crisis_audit(
+        &self,
+        event_type: &str,
+        severity: CrisisSeverity,
+        details: &str,
+    ) -> Result<CrisisAuditEntry, AppError> {
+        let now = Utc::now();
+        let cutoff = (now - Duration::days(90)).to_rfc3339();
+        let conn = self.conn()?;
+        let _ = conn.execute(
+            "DELETE FROM crisis_audit_logs WHERE timestamp < ?1",
+            params![cutoff],
+        );
+        conn.execute(
+            "INSERT INTO crisis_audit_logs (event_type, severity, details, timestamp)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![event_type, severity.as_str(), details, now.to_rfc3339()],
+        )
+        .map_err(|e| AppError::Storage(format!("Failed to record crisis audit: {e}")))?;
+        let id = conn.last_insert_rowid();
+        Ok(CrisisAuditEntry {
+            id,
+            event_type: event_type.to_string(),
+            severity,
+            details: details.to_string(),
+            timestamp: now,
+        })
+    }
+
+    pub fn get_crisis_audit_logs(&self, days: u32) -> Result<Vec<CrisisAuditEntry>, AppError> {
+        let cutoff = (Utc::now() - Duration::days(i64::from(days.clamp(1, 90)))).to_rfc3339();
+        let conn = self.conn()?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, event_type, severity, details, timestamp
+                 FROM crisis_audit_logs
+                 WHERE timestamp >= ?1
+                 ORDER BY id DESC
+                 LIMIT 100",
+            )
+            .map_err(|e| AppError::Storage(format!("Failed to prepare crisis audit query: {e}")))?;
+
+        let rows = stmt
+            .query_map(params![cutoff], |row| {
+                let sev_str: String = row.get(2)?;
+                let ts_str: String = row.get(4)?;
+                let severity = match sev_str.as_str() {
+                    "critical" => CrisisSeverity::Critical,
+                    "high" => CrisisSeverity::High,
+                    "elevated" => CrisisSeverity::Elevated,
+                    _ => CrisisSeverity::None,
+                };
+                let timestamp = DateTime::parse_from_rfc3339(&ts_str)
+                    .map(|d| d.with_timezone(&Utc))
+                    .unwrap_or_else(|_| Utc::now());
+                Ok(CrisisAuditEntry {
+                    id: row.get(0)?,
+                    event_type: row.get(1)?,
+                    severity,
+                    details: row.get(3)?,
+                    timestamp,
+                })
+            })
+            .map_err(|e| AppError::Storage(format!("Failed to query crisis audit logs: {e}")))?;
+
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.map_err(|e| AppError::Storage(format!("Audit decode failed: {e}")))?);
+        }
+        Ok(out)
+    }
+
+    /// Story 4.8: Returns true when a high/critical crisis event occurred in the last 72h
+    /// and has not yet been followed up with a gentle post-crisis check-in.
+    pub fn has_pending_post_crisis_followup(&self) -> Result<bool, AppError> {
+        let logs = self.get_crisis_audit_logs(3)?;
+        for entry in logs {
+            if entry.event_type == "post_crisis_followup_completed" {
+                return Ok(false);
+            }
+            if matches!(entry.severity, CrisisSeverity::High | CrisisSeverity::Critical) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    pub fn complete_post_crisis_followup(&self, note: &str) -> Result<CrisisAuditEntry, AppError> {
+        self.record_crisis_audit("post_crisis_followup_completed", CrisisSeverity::None, note)
+    }
+
+    /// Story 5.1: Data Ownership Dashboard aggregate summary.
+    pub fn data_ownership_summary(
+        &self,
+        tc_key: &[u8; 32],
+    ) -> Result<DataOwnershipSummary, AppError> {
+        let (total_check_ins, total_consents, crisis_audit_count, oldest, newest) = {
+            let conn = self.conn()?;
+            let ci: i64 = conn
+                .query_row("SELECT count(*) FROM check_in_records", [], |r| r.get(0))
+                .map_err(|e| AppError::Storage(format!("Count check-ins failed: {e}")))?;
+            let cons: i64 = conn
+                .query_row("SELECT count(*) FROM consent_records", [], |r| r.get(0))
+                .map_err(|e| AppError::Storage(format!("Count consents failed: {e}")))?;
+            let audits: i64 = conn
+                .query_row("SELECT count(*) FROM crisis_audit_logs", [], |r| r.get(0))
+                .map_err(|e| AppError::Storage(format!("Count crisis audits failed: {e}")))?;
+            let oldest: Option<String> = conn
+                .query_row("SELECT min(timestamp) FROM check_in_records", [], |r| r.get(0))
+                .optional()
+                .ok()
+                .flatten();
+            let newest: Option<String> = conn
+                .query_row("SELECT max(timestamp) FROM check_in_records", [], |r| r.get(0))
+                .optional()
+                .ok()
+                .flatten();
+            (ci, cons, audits, oldest, newest)
+        };
+
+        let parse_ts = |s: Option<String>| {
+            s.and_then(|v| DateTime::parse_from_rfc3339(&v).ok())
+                .map(|d| d.with_timezone(&Utc))
+        };
+
+        let contacts_count = self.get_trusted_contacts(tc_key).map(|c| c.len()).unwrap_or(0) as u32;
+        let consent = self.latest_consent()?;
+        let research_opted_in = self.get_flag("research_consent")?.as_deref() == Some("opted_in");
+        let tone_preference = self.get_tone_preference()?;
+        let cloud_synced_email = self.load_cloud_session()?.map(|s| s.email);
+
+        Ok(DataOwnershipSummary {
+            total_check_ins: total_check_ins.max(0) as u32,
+            total_consents: total_consents.max(0) as u32,
+            trusted_contacts_count: contacts_count,
+            crisis_audit_count: crisis_audit_count.max(0) as u32,
+            processing_preference: consent.map(|c| c.processing_preference),
+            research_opted_in,
+            tone_preference,
+            sqlcipher_encrypted: true,
+            trusted_circle_separate_key: true,
+            cloud_synced_email,
+            oldest_check_in: parse_ts(oldest),
+            newest_check_in: parse_ts(newest),
+        })
+    }
+
+    /// Story 5.2: Generates a portable CSV, JSON, or printable Markdown wellness report
+    /// (excluding raw voice audio which is never stored, NFR10).
+    pub fn export_user_data(&self, format: &str) -> Result<DataExportBundle, AppError> {
+        let now = Utc::now();
+        let date_tag = now.format("%Y-%m-%d").to_string();
+        let check_ins = self.recent_check_ins(1000)?;
+        let consent = self.latest_consent()?;
+        let audits = self.get_crisis_audit_logs(90)?;
+
+        match format.trim().to_lowercase().as_str() {
+            "csv" => {
+                let mut csv = String::from(
+                    "timestamp,readiness_score,emotion_detected,confirmed_emotion,intensity,confidence,processing_type,tone_level,notes\n",
+                );
+                for c in &check_ins {
+                    let notes = c
+                        .user_notes
+                        .as_deref()
+                        .unwrap_or("")
+                        .replace('"', "\"\"");
+                    let confirmed = c.confirmed_emotion.map_or("", |e| e.as_str());
+                    csv.push_str(&format!(
+                        "{},{},{},{},{},{:.2},{},{},\"{}\"\n",
+                        c.timestamp.to_rfc3339(),
+                        c.readiness_score,
+                        c.emotion_detected.as_str(),
+                        confirmed,
+                        c.intensity.as_str(),
+                        c.confidence,
+                        c.processing_type.as_str(),
+                        c.tone_level.as_str(),
+                        notes
+                    ));
+                }
+                Ok(DataExportBundle {
+                    format: "csv".to_string(),
+                    filename: format!("moodvoice-export-{date_tag}.csv"),
+                    content: csv,
+                    exported_at: now,
+                })
+            }
+            "report" | "markdown" => {
+                let report = crate::patterns::analyze_pattern_intelligence(&check_ins, 30);
+                let mut md = format!(
+                    "# MoodVoice Wellness Summary ({date_tag})\n\n\
+                     - **Check-Ins Exported:** {}\n\
+                     - **Average Readiness (30d):** {}\n\
+                     - **Processing Mode:** {}\n\
+                     - **Narrative:** {}\n\n\
+                     ## Recent Check-Ins\n",
+                    check_ins.len(),
+                    report
+                        .average_readiness
+                        .map_or_else(|| "N/A".to_string(), |v| format!("{v}/10")),
+                    consent
+                        .as_ref()
+                        .map_or("edge", |c| c.processing_preference.as_str()),
+                    report.monthly_narrative,
+                );
+                for c in check_ins.iter().take(30) {
+                    md.push_str(&format!(
+                        "- **{}** — Score {}/10 · {} ({})\n",
+                        c.timestamp.format("%Y-%m-%d %H:%M UTC"),
+                        c.readiness_score,
+                        c.confirmed_emotion.unwrap_or(c.emotion_detected).as_str(),
+                        c.processing_type.as_str()
+                    ));
+                }
+                Ok(DataExportBundle {
+                    format: "report".to_string(),
+                    filename: format!("moodvoice-wellness-report-{date_tag}.md"),
+                    content: md,
+                    exported_at: now,
+                })
+            }
+            _ => {
+                let bundle = serde_json::json!({
+                    "exportedAt": now.to_rfc3339(),
+                    "privacyNotice": "Raw voice recordings are never stored (NFR10).",
+                    "latestConsent": consent,
+                    "checkIns": check_ins,
+                    "crisisAuditLogs90d": audits,
+                });
+                let content = serde_json::to_string_pretty(&bundle)
+                    .map_err(|e| AppError::Storage(format!("JSON export failed: {e}")))?;
+                Ok(DataExportBundle {
+                    format: "json".to_string(),
+                    filename: format!("moodvoice-export-{date_tag}.json"),
+                    content,
+                    exported_at: now,
+                })
+            }
+        }
+    }
+
+    /// Story 5.3: Permanently wipes all user data from the encrypted SQLCipher vault
+    /// while preserving offline crisis hotlines cache for immediate safety (Story 7.7).
+    pub fn delete_all_local_data(&self) -> Result<(), AppError> {
+        let conn = self.conn()?;
+        conn.execute_batch(
+            "DELETE FROM check_in_records;
+             DELETE FROM consent_records;
+             DELETE FROM trusted_circle_blobs;
+             DELETE FROM crisis_audit_logs;
+             DELETE FROM sync_queue;
+             DELETE FROM cloud_sessions;
+             DELETE FROM app_flags;
+             DELETE FROM user_profiles;
+             VACUUM;",
+        )
+        .map_err(|e| AppError::Storage(format!("Full local wipe failed: {e}")))?;
+        Ok(())
+    }
+
     fn enqueue_sync(
         &self,
         entity_type: &str,
@@ -1182,9 +1469,10 @@ impl EncryptedStore {
         let baseline = latest_check_in
             .as_ref()
             .map(|latest| calculate_baseline(latest.readiness_score, &recent));
-        let active_tone = latest_check_in
-            .as_ref()
-            .map_or(ToneLevel::Standard, |c| c.tone_level);
+        let tone_pref = self.get_tone_preference()?;
+        let followup_due = self.has_pending_post_crisis_followup().unwrap_or(false);
+        let crisis = assess_crisis_state(&recent, &[], tone_pref, followup_due);
+        let active_tone = crisis.recommended_tone;
 
         Ok(AppBootstrapState {
             has_profile: profile.is_some(),
@@ -1386,5 +1674,51 @@ mod tests {
             store.get_flag("research_consent").expect("research").as_deref(),
             Some("opted_in")
         );
+    }
+
+    #[test]
+    fn data_ownership_export_crisis_audit_and_full_wipe() {
+        let store = EncryptedStore::open_in_memory("privacy-test-key").expect("mem db");
+        let tc_key = [0x42u8; 32];
+
+        store.setup_pin_auth("123456").expect("pin");
+        store.save_consent(ProcessingPreference::Edge).expect("consent");
+        store.save_research_consent(true).expect("research");
+        store.set_tone_preference(TonePreference::Neutral).expect("tone pref");
+        crate::perform_edge_check_in(&store, None, 16_000, 1200).expect("check-in");
+
+        // Record high-severity crisis audit -> triggers pending post-crisis follow-up (Story 4.8)
+        store
+            .record_crisis_audit("im_okay_escalated", CrisisSeverity::High, "User requested help")
+            .expect("audit");
+        assert!(store.has_pending_post_crisis_followup().expect("followup due"));
+        store
+            .complete_post_crisis_followup("Feeling steadier today")
+            .expect("complete followup");
+        assert!(!store.has_pending_post_crisis_followup().expect("followup cleared"));
+
+        // Data ownership summary (Story 5.1)
+        let summary = store.data_ownership_summary(&tc_key).expect("summary");
+        assert_eq!(summary.total_check_ins, 1);
+        assert_eq!(summary.crisis_audit_count, 2);
+        assert_eq!(summary.tone_preference, TonePreference::Neutral);
+        assert!(summary.research_opted_in);
+
+        // Exports: CSV, JSON, and Markdown Report (Story 5.2)
+        let csv = store.export_user_data("csv").expect("csv");
+        assert!(csv.filename.ends_with(".csv"));
+        assert!(csv.content.contains("readiness_score"));
+        let json = store.export_user_data("json").expect("json");
+        assert!(json.content.contains("crisisAuditLogs90d"));
+        let report = store.export_user_data("report").expect("report");
+        assert!(report.content.contains("# MoodVoice Wellness Summary"));
+
+        // Full local wipe (Story 5.3) preserves offline hotlines cache (Story 7.7)
+        store.delete_all_local_data().expect("full wipe");
+        let after = store.data_ownership_summary(&tc_key).expect("after wipe");
+        assert_eq!(after.total_check_ins, 0);
+        assert_eq!(after.crisis_audit_count, 0);
+        assert!(!store.bootstrap_state(false).expect("boot").has_profile);
+        assert!(!store.get_cached_hotlines(Some("FR")).expect("hotlines").is_empty());
     }
 }

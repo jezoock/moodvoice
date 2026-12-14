@@ -194,7 +194,7 @@
           class:mv-nav__item--active={appStore.effectiveRoute === '/history'}
           onclick={() => appStore.navigate('/history')}
         >
-          History
+          Insights
         </button>
         <button
           type="button"
@@ -202,7 +202,7 @@
           class:mv-nav__item--active={appStore.effectiveRoute === '/settings'}
           onclick={() => appStore.navigate('/settings')}
         >
-          Sync
+          Privacy
         </button>
         <button
           type="button"

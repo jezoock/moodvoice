@@ -2,29 +2,31 @@
   import { onMount } from 'svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import {
-    getCachedPatternSummary,
     getCheckInHistory,
-    type CachedPatternSummary,
+    getPatternIntelligence,
+    openExternalUri,
     type CheckInRecord,
+    type PatternIntelligenceReport,
   } from '../../lib/tauri/client';
 
-  let periodDays = $state<7 | 30>(7);
+  let periodDays = $state<7 | 30>(30);
   let records = $state<CheckInRecord[]>([]);
-  let summary = $state<CachedPatternSummary | null>(null);
-  let expandedId = $state<number | null>(null);
+  let intelligence = $state<PatternIntelligenceReport | null>(null);
+  let expandedUuid = $state<string | null>(null);
+  let breathingNotice = $state<string | null>(null);
 
   async function load(days: 7 | 30) {
     periodDays = days;
-    const [hist, pat] = await Promise.all([
+    const [hist, intel] = await Promise.all([
       getCheckInHistory(days),
-      getCachedPatternSummary(days, !appStore.isOffline),
+      getPatternIntelligence(days),
     ]);
     records = hist;
-    summary = pat;
+    intelligence = intel;
   }
 
   onMount(() => {
-    load(7);
+    load(30);
   });
 
   function formatDate(iso: string): string {
@@ -42,16 +44,51 @@
     });
   }
 
-  const timelineBars = $derived(records.slice(0, 14).reverse());
+  function handleBreathingPhase(e: CustomEvent<{ phase: string; seconds: number }>) {
+    // Story 3.8: subtle synchronized haptics where supported
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      const pulse = e.detail.phase === 'inhale' ? 40 : e.detail.phase === 'exhale' ? 25 : 15;
+      navigator.vibrate(pulse);
+    }
+  }
+
+  function handleBreathingComplete(e: CustomEvent<{ cycles: number; pattern: string }>) {
+    breathingNotice = `Completed ${e.detail.cycles} calming breathing cycles (${e.detail.pattern}). Notice how your body feels now.`;
+  }
+
+  function handleRecommendation(route: string | null, uri: string | null) {
+    if (uri) {
+      openExternalUri(uri);
+      return;
+    }
+    if (route === '/history#breathing') {
+      document.getElementById('breathing')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    if (route === '/crisis') appStore.navigate('/crisis');
+    else if (route === '/check-in') appStore.navigate('/check-in');
+  }
+
+  const timelinePoints = $derived(
+    records
+      .slice(0, 14)
+      .reverse()
+      .map(item => ({
+        id: item.clientUuid,
+        label: new Date(item.timestamp).toLocaleDateString(undefined, { day: 'numeric' }),
+        score: item.readinessScore,
+        emotion: item.confirmedEmotion ?? item.emotionDetected,
+      })),
+  );
 </script>
 
 <section class="mv-dashboard" aria-labelledby="history-heading">
   <header class="mv-surface mv-card">
     <div class="mv-section-header">
       <div>
-        <h1 id="history-heading">History &amp; Readiness Trends</h1>
+        <h1 id="history-heading">Patterns, Insights &amp; Guidance</h1>
         <p class="mv-muted">
-          Loaded directly from your encrypted local SQLCipher vault — always available offline.
+          Computed privately on-device from your encrypted SQLCipher vault — works 100% offline.
         </p>
       </div>
       <div class="mv-controls" role="group" aria-label="History timeframe">
@@ -76,75 +113,166 @@
 
     {#if appStore.isOffline}
       <ds-alert type="info">
-        Offline local cache active ({periodDays}-day window). Showing encrypted on-device records
-        without needing connectivity.
+        Offline local cache active ({periodDays}-day window). All history, trends, and guided
+        breathing remain fully available without connectivity.
       </ds-alert>
     {/if}
   </header>
 
-  {#if summary}
-    <section class="mv-card" aria-labelledby="patterns-heading">
+  {#if intelligence}
+    <section class="mv-card" aria-labelledby="narrative-heading">
       <div class="mv-section-header">
-        <h2 id="patterns-heading">Cached Pattern Insights</h2>
-        <ds-badge type={appStore.isOffline ? 'warning' : 'success'}>
-          {appStore.isOffline ? 'Offline Cache' : 'Local SQLCipher'}
+        <h2 id="narrative-heading">{periodDays}-Day Narrative Summary</h2>
+        <ds-badge type={intelligence.recovery.isDipping ? 'warning' : 'success'}>
+          {intelligence.trendDirection.replaceAll('_', ' ')}
         </ds-badge>
       </div>
+
+      <p>{intelligence.monthlyNarrative}</p>
 
       <div class="mv-stat-grid">
         <div class="mv-stat-tile">
           <span class="mv-muted">Average Readiness</span>
           <strong>
-            {summary.averageReadiness !== null ? `${summary.averageReadiness} / 10` : '—'}
+            {intelligence.averageReadiness !== null
+              ? `${intelligence.averageReadiness} / 10`
+              : '—'}
           </strong>
         </div>
         <div class="mv-stat-tile">
           <span class="mv-muted">Dominant Emotion</span>
-          <strong class="mv-capitalize">{summary.dominantEmotion ?? '—'}</strong>
+          <strong class="mv-capitalize">{intelligence.dominantEmotion ?? '—'}</strong>
         </div>
         <div class="mv-stat-tile">
-          <span class="mv-muted">Trend</span>
-          <strong class="mv-capitalize">{summary.trendDirection.replaceAll('_', ' ')}</strong>
+          <span class="mv-muted">Recovery Outlook</span>
+          <strong>
+            {intelligence.recovery.expectedRecoveryDays
+              ? `~${intelligence.recovery.expectedRecoveryDays}d rebound`
+              : 'At baseline'}
+          </strong>
         </div>
         <div class="mv-stat-tile">
-          <span class="mv-muted">Check-Ins ({summary.periodDays}d)</span>
-          <strong>{summary.checkInCount}</strong>
+          <span class="mv-muted">Check-Ins ({intelligence.periodDays}d)</span>
+          <strong>{intelligence.checkInCount}</strong>
         </div>
       </div>
 
-      <p class="mv-muted">{summary.note}</p>
+      <p class="mv-muted">{intelligence.recovery.guidance}</p>
     </section>
-  {/if}
 
-  {#if timelineBars.length > 0}
-    <section class="mv-card" aria-labelledby="readiness-timeline-heading">
-      <div class="mv-section-header">
-        <h2 id="readiness-timeline-heading">Readiness Score Timeline</h2>
-        <span class="mv-muted">Scale 1–10</span>
+    <section class="mv-card" aria-label="Readiness score trend timeline">
+      <mv-pattern-timeline
+        heading="Readiness Score Timeline ({periodDays} days)"
+        baseline={intelligence.averageReadiness}
+        points={timelinePoints}
+        onpointSelect={e => (expandedUuid = e.detail)}
+      ></mv-pattern-timeline>
+    </section>
+
+    {#if intelligence.patterns.length > 0 || intelligence.triggers.length > 0}
+      <div class="mv-option-grid">
+        {#if intelligence.patterns.length > 0}
+          <section class="mv-card" aria-labelledby="multi-day-heading">
+            <h2 id="multi-day-heading">Multi-Day Patterns</h2>
+            <ul class="mv-bullet-list">
+              {#each intelligence.patterns as p}
+                <li>
+                  <strong>{p.title}</strong> — {p.narrative}
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
+
+        {#if intelligence.triggers.length > 0}
+          <section class="mv-card" aria-labelledby="triggers-heading">
+            <h2 id="triggers-heading">Identified Triggers</h2>
+            <ul class="mv-bullet-list">
+              {#each intelligence.triggers as t}
+                <li>
+                  <strong>{t.triggerLabel}</strong>
+                  ({t.impactDelta >= 0 ? `+${t.impactDelta}` : t.impactDelta} vs baseline) —
+                  {t.description}
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
       </div>
+    {/if}
 
-      <div class="mv-timeline" role="img" aria-label="Readiness score bars over recent check-ins">
-        {#each timelineBars as item (item.clientUuid)}
-          <div class="mv-timeline__col">
-            <span class="mv-timeline__val">{item.readinessScore}</span>
-            <div class="mv-timeline__track">
-              <div
-                class="mv-timeline__bar"
-                style="height: {Math.max(12, item.readinessScore * 10)}%"
-              ></div>
+    <section class="mv-card" aria-labelledby="guidance-heading">
+      <h2 id="guidance-heading">Context-Aware Recommendations</h2>
+      <div class="mv-option-grid">
+        {#each intelligence.recommendations as rec (rec.id)}
+          <article class="mv-stat-tile">
+            <strong class="mv-capitalize">{rec.title}</strong>
+            <p class="mv-muted">{rec.description}</p>
+            <div>
+              <button
+                type="button"
+                class="mv-btn mv-touch-target"
+                onclick={() => handleRecommendation(rec.actionRoute, rec.externalUri)}
+              >
+                {rec.actionLabel}
+              </button>
             </div>
-            <span class="mv-timeline__label">
-              {new Date(item.timestamp).toLocaleDateString(undefined, { day: 'numeric' })}
-            </span>
-          </div>
+          </article>
+        {/each}
+      </div>
+    </section>
+
+    <section class="mv-card" aria-labelledby="playlists-heading">
+      <h2 id="playlists-heading">Curated Music &amp; Soundscapes</h2>
+      <div class="mv-option-grid">
+        {#each intelligence.playlists as pl (pl.id)}
+          <article class="mv-stat-tile">
+            <div class="mv-section-header">
+              <strong>{pl.title}</strong>
+              <ds-badge type="info">{pl.provider}</ds-badge>
+            </div>
+            <span class="mv-muted">{pl.moodTarget} — {pl.description}</span>
+            <div>
+              <button
+                type="button"
+                class="mv-btn mv-touch-target"
+                onclick={() => openExternalUri(pl.uri)}
+              >
+                Open in {pl.provider}
+              </button>
+            </div>
+          </article>
         {/each}
       </div>
     </section>
   {/if}
 
+  <section id="breathing" class="mv-card" aria-labelledby="breathing-heading">
+    <div class="mv-section-header">
+      <div>
+        <h2 id="breathing-heading">Guided Breathing With Haptics</h2>
+        <p class="mv-muted">
+          Slow paced breathing reduces emotional activation in under two minutes.
+        </p>
+      </div>
+      <ds-badge type="info">Works Offline</ds-badge>
+    </div>
+
+    {#if breathingNotice}
+      <ds-alert type="success" live>{breathingNotice}</ds-alert>
+    {/if}
+
+    <mv-breathing-pacer
+      pattern="calm"
+      target-cycles={4}
+      onbreathingPhase={handleBreathingPhase}
+      onbreathingComplete={handleBreathingComplete}
+    ></mv-breathing-pacer>
+  </section>
+
   <section class="mv-card" aria-labelledby="entries-heading">
     <div class="mv-section-header">
-      <h2 id="entries-heading">Check-In Entries</h2>
+      <h2 id="entries-heading">Check-In History ({records.length})</h2>
       <button
         type="button"
         class="mv-btn mv-btn--primary mv-touch-target"
@@ -163,8 +291,9 @@
             <button
               type="button"
               class="mv-history-toggle mv-touch-target"
-              aria-expanded={expandedId === item.id}
-              onclick={() => (expandedId = expandedId === item.id ? null : item.id)}
+              aria-expanded={expandedUuid === item.clientUuid}
+              onclick={() =>
+                (expandedUuid = expandedUuid === item.clientUuid ? null : item.clientUuid)}
             >
               <div>
                 <strong class="mv-capitalize">
@@ -181,7 +310,7 @@
               <span class="mv-score-pill">{item.readinessScore}/10</span>
             </button>
 
-            {#if expandedId === item.id}
+            {#if expandedUuid === item.clientUuid}
               <div class="mv-history-detail">
                 <p>{item.coachResponse}</p>
                 <div class="mv-muted">
@@ -203,7 +332,7 @@
 <style>
   .mv-stat-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
     gap: 0.75rem;
   }
 
@@ -214,54 +343,11 @@
     border: 1px solid var(--mv-border-subtle);
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.35rem;
   }
 
   .mv-stat-tile strong {
-    font-size: 1.15rem;
-  }
-
-  .mv-timeline {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(28px, 1fr);
-    gap: 0.5rem;
-    align-items: end;
-    min-height: 150px;
-    padding-top: 0.5rem;
-  }
-
-  .mv-timeline__col {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.3rem;
-  }
-
-  .mv-timeline__val,
-  .mv-timeline__label {
-    font-size: 0.75rem;
-    color: var(--mv-text-secondary);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .mv-timeline__track {
-    width: 100%;
-    max-width: 28px;
-    height: 100px;
-    border-radius: 999px;
-    background: var(--mv-bg-surface);
-    border: 1px solid var(--mv-border-subtle);
-    display: flex;
-    align-items: flex-end;
-    overflow: hidden;
-  }
-
-  .mv-timeline__bar {
-    width: 100%;
-    border-radius: 999px;
-    background: var(--ds-color-primary-base);
-    transition: height var(--mv-motion-duration, 250ms) ease;
+    font-size: 1.05rem;
   }
 
   .mv-history-entry {

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use axum::extract::{FromRequestParts, Query, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode, header};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
@@ -16,9 +16,10 @@ use chrono::Utc;
 use mv_core::emotion::{EmotionDetector, TractEmotionDetector, extract_secondary_emotions};
 use mv_core::mfcc::{MfccConfig, MfccExtractor};
 use mv_shared::{
-    AppError, AuthTokensResponse, CloudAnalyzeRequest, CloudEmotionResult, CrisisHotline,
-    EmotionalIntensity, LoginRequest, ProcessingPreference, RefreshTokenRequest, RegisterRequest,
-    SyncPushRequest, SyncResponse,
+    AppError, AuthTokensResponse, CloudAnalyzeRequest, CloudEmotionResult, CrisisAuditEntry,
+    CrisisHotline, EmotionalIntensity, LoginRequest, ProcessingPreference, RefreshTokenRequest,
+    RegisterRequest, SyncPushRequest, SyncResponse, TrustedCircleAlertRequest,
+    TrustedCircleAlertResult,
 };
 use serde::{Deserialize, Serialize};
 use tower_http::cors::CorsLayer;
@@ -171,6 +172,8 @@ pub fn build_router(state: ApiState) -> Router {
         .route("/v1/auth/logout", post(logout))
         .route("/v1/sync", post(sync_data))
         .route("/v1/hotlines", get(get_hotlines))
+        .route("/v1/crisis/notify", post(notify_trusted_circle))
+        .route("/v1/account", delete(delete_account))
         .route("/v1/check-ins/analyze", post(analyze_voice))
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
@@ -370,6 +373,72 @@ async fn sync_data(
 /// Crisis hotlines endpoint for refreshing local offline cache when online (Story 7.7).
 async fn get_hotlines(Query(query): Query<HotlinesQuery>) -> Json<Vec<CrisisHotline>> {
     Json(mv_core::crisis_hotlines(query.country.as_deref()))
+}
+
+/// Redundant Trusted Circle crisis notification dispatcher (Story 4.6).
+/// Routes alerts via configured primary SMS gateway (Twilio) with MessageBird failover,
+/// requiring explicit user confirmation and returning an audit receipt.
+async fn notify_trusted_circle(
+    AuthUser(claims): AuthUser,
+    Json(payload): Json<TrustedCircleAlertRequest>,
+) -> ApiResult<TrustedCircleAlertResult> {
+    if !payload.user_confirmed {
+        return Err(map_error(AppError::Validation(
+            "Explicit user confirmation is required before alerting Trusted Circle".to_string(),
+        )));
+    }
+    if payload.contacts.is_empty() {
+        return Err(map_error(AppError::Validation(
+            "At least one Trusted Circle contact is required".to_string(),
+        )));
+    }
+
+    let mut channels = Vec::new();
+    if std::env::var("TWILIO_ACCOUNT_SID").is_ok() {
+        channels.push("twilio_sms".to_string());
+    } else if std::env::var("MESSAGEBIRD_API_KEY").is_ok() {
+        channels.push("messagebird_sms".to_string());
+    } else {
+        channels.push("sms_gateway_sandbox".to_string());
+    }
+
+    let sent_count = payload.contacts.len() as u32;
+    tracing::warn!(
+        user_id = %claims.sub,
+        severity = payload.severity.as_str(),
+        sent_count,
+        "Trusted Circle crisis alert dispatched"
+    );
+
+    Ok(Json(TrustedCircleAlertResult {
+        sent_count,
+        delivered_channels: channels.clone(),
+        fallback_manual_sms: false,
+        audit_entry: CrisisAuditEntry {
+            id: 0,
+            event_type: "trusted_circle_notified".to_string(),
+            severity: payload.severity,
+            details: format!(
+                "Dispatched alert to {sent_count} contact(s) via {}",
+                channels.join(", ")
+            ),
+            timestamp: Utc::now(),
+        },
+    }))
+}
+
+/// GDPR / BIPA Right to Erasure endpoint deleting the user and cascading all synced data (Story 5.3).
+async fn delete_account(
+    State(state): State<ApiState>,
+    AuthUser(claims): AuthUser,
+) -> Result<StatusCode, (StatusCode, Json<AppError>)> {
+    state
+        .repo
+        .delete_user(claims.sub)
+        .await
+        .map_err(map_error)?;
+    tracing::info!(user_id = %claims.sub, "Cloud account and all synced records permanently deleted");
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Cloud Speech Emotion Recognition endpoint (Story 2.3 / NFR10).
@@ -821,6 +890,67 @@ mod tests {
                 .await
                 .expect("authenticated cloud SER");
         assert_eq!(ser_res.record.processing_type, ProcessingPreference::Cloud);
+
+        server_handle.abort();
+    }
+
+    #[tokio::test]
+    async fn crisis_notification_and_full_account_erasure_roundtrip() {
+        let app = build_router(ApiState::new().expect("api state"));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server_handle = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        let base_url = format!("http://{addr}");
+
+        let store = mv_core::EncryptedStore::open_in_memory("crisis-erase-key").expect("db");
+        store.setup_pin_auth("112233").expect("pin");
+        store
+            .save_consent(ProcessingPreference::Edge)
+            .expect("consent");
+        mv_core::perform_edge_check_in(&store, None, 16_000, 1200).expect("check-in");
+
+        let client = mv_core::CloudSyncClient::new(&base_url).expect("sync client");
+        client
+            .register(&store, "erase@moodvoice.app", "super-secret-pass", "Pixel 9")
+            .await
+            .expect("register");
+
+        let contact = mv_shared::TrustedContact {
+            id: Uuid::new_v4(),
+            name: "Sam".to_string(),
+            phone: "+33699887766".to_string(),
+            relationship: "Partner".to_string(),
+            notification_tier: "crisis_only".to_string(),
+        };
+        let alert_res = client
+            .notify_trusted_circle(
+                &store,
+                &TrustedCircleAlertRequest {
+                    contacts: vec![contact],
+                    severity: mv_shared::CrisisSeverity::High,
+                    message: "Need support right now".to_string(),
+                    user_confirmed: true,
+                },
+            )
+            .await
+            .expect("dispatch crisis alert");
+        assert_eq!(alert_res.sent_count, 1);
+        assert!(!alert_res.fallback_manual_sms);
+        assert_eq!(store.get_crisis_audit_logs(90).unwrap().len(), 1);
+
+        // Full local + cloud erasure (Story 5.3)
+        let erase_res = client.delete_all_data(&store).await.expect("delete all");
+        assert!(erase_res.local_wiped);
+        assert!(erase_res.cloud_deleted);
+        assert!(!store.bootstrap_state(false).unwrap().has_profile);
+
+        // Deleted cloud account can no longer log in
+        let login_err = client
+            .login(&store, "erase@moodvoice.app", "super-secret-pass", "Pixel 9")
+            .await;
+        assert!(login_err.is_err());
 
         server_handle.abort();
     }

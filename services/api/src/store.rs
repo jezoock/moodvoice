@@ -84,6 +84,9 @@ pub trait ApiRepository: Send + Sync {
         user_id: Uuid,
         incoming: Option<&SyncPreferenceUpdate>,
     ) -> Result<Option<SyncPreferenceUpdate>, AppError>;
+
+    /// Permanently deletes the cloud user and cascades all associated records (Story 5.3).
+    async fn delete_user(&self, user_id: Uuid) -> Result<bool, AppError>;
 }
 
 // ---------------------------------------------------------------------------
@@ -468,6 +471,16 @@ impl ApiRepository for PgRepository {
 
         Ok(Some(merged))
     }
+
+    async fn delete_user(&self, user_id: Uuid) -> Result<bool, AppError> {
+        // ON DELETE CASCADE cleans refresh_tokens, consent_audit_log, cloud_check_ins, user_preferences
+        let result = sqlx::query("DELETE FROM cloud_users WHERE id = $1")
+            .bind(user_id)
+            .execute(&self.pool)
+            .await
+            .map_err(|e| AppError::Storage(format!("Failed to delete cloud user: {e}")))?;
+        Ok(result.rows_affected() > 0)
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -668,5 +681,18 @@ impl ApiRepository for InMemoryRepository {
         };
         data.preferences.insert(user_id, merged.clone());
         Ok(Some(merged))
+    }
+
+    async fn delete_user(&self, user_id: Uuid) -> Result<bool, AppError> {
+        let mut data = self.data.write().await;
+        let Some(user) = data.users_by_id.remove(&user_id) else {
+            return Ok(false);
+        };
+        data.users_by_email.remove(&user.email);
+        data.refresh_tokens.retain(|_, v| v.user_id != user_id);
+        data.consents.remove(&user_id);
+        data.check_ins.remove(&user_id);
+        data.preferences.remove(&user_id);
+        Ok(true)
     }
 }

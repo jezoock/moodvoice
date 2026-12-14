@@ -382,6 +382,215 @@ pub struct CachedPatternSummary {
     pub generated_at: DateTime<Utc>,
 }
 
+// --- Phase 4: Epic 3 (Pattern Intelligence & Personalized Guidance) ---
+
+/// User-selected tone preference (Story 3.9). Note: crisis safety escalation overrides non-clinical settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum TonePreference {
+    Auto,
+    Standard,
+    Neutral,
+    Clinical,
+}
+
+impl TonePreference {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            TonePreference::Auto => "auto",
+            TonePreference::Standard => "standard",
+            TonePreference::Neutral => "neutral",
+            TonePreference::Clinical => "clinical",
+        }
+    }
+
+    pub fn from_str_opt(s: &str) -> Option<Self> {
+        match s {
+            "auto" => Some(TonePreference::Auto),
+            "standard" => Some(TonePreference::Standard),
+            "neutral" => Some(TonePreference::Neutral),
+            "clinical" => Some(TonePreference::Clinical),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PatternInsight {
+    pub kind: String,
+    pub title: String,
+    pub narrative: String,
+    pub confidence: f64,
+    pub timeframe_days: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TriggerCorrelation {
+    pub trigger_label: String,
+    pub occurrences: u32,
+    pub avg_readiness: f64,
+    pub impact_delta: f64,
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RecoveryPrediction {
+    pub is_dipping: bool,
+    pub expected_recovery_days: Option<u32>,
+    pub confidence: f64,
+    pub guidance: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GuidanceRecommendation {
+    pub id: String,
+    pub category: String,
+    pub title: String,
+    pub description: String,
+    pub action_label: String,
+    pub action_route: Option<String>,
+    pub external_uri: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MusicPlaylist {
+    pub id: String,
+    pub title: String,
+    pub mood_target: String,
+    pub provider: String,
+    pub description: String,
+    pub uri: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PatternIntelligenceReport {
+    pub period_days: u32,
+    pub check_in_count: u32,
+    pub average_readiness: Option<f64>,
+    pub dominant_emotion: Option<Emotion>,
+    pub trend_direction: String,
+    pub patterns: Vec<PatternInsight>,
+    pub triggers: Vec<TriggerCorrelation>,
+    pub recovery: RecoveryPrediction,
+    pub monthly_narrative: String,
+    pub recommendations: Vec<GuidanceRecommendation>,
+    pub playlists: Vec<MusicPlaylist>,
+    pub generated_at: DateTime<Utc>,
+}
+
+// --- Phase 4: Epic 4 (Safety Net & Trusted Circle) ---
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum CrisisSeverity {
+    None,
+    Elevated,
+    High,
+    Critical,
+}
+
+impl CrisisSeverity {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CrisisSeverity::None => "none",
+            CrisisSeverity::Elevated => "elevated",
+            CrisisSeverity::High => "high",
+            CrisisSeverity::Critical => "critical",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CrisisAssessment {
+    pub severity: CrisisSeverity,
+    pub recommended_tone: ToneLevel,
+    pub triggers_im_okay_prompt: bool,
+    pub reasons: Vec<String>,
+    pub notify_eligible_contacts: u32,
+    pub post_crisis_follow_up_due: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CrisisAuditEntry {
+    pub id: i64,
+    pub event_type: String,
+    pub severity: CrisisSeverity,
+    pub details: String,
+    pub timestamp: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TrustedCircleAlertRequest {
+    pub contacts: Vec<TrustedContact>,
+    pub severity: CrisisSeverity,
+    pub message: String,
+    pub user_confirmed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TrustedCircleAlertResult {
+    pub sent_count: u32,
+    pub delivered_channels: Vec<String>,
+    pub fallback_manual_sms: bool,
+    pub audit_entry: CrisisAuditEntry,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfessionalResource {
+    pub name: String,
+    pub category: String,
+    pub description: String,
+    pub region: String,
+    pub uri: String,
+}
+
+// --- Phase 4: Epic 5 (Data Ownership & Privacy Control) ---
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DataOwnershipSummary {
+    pub total_check_ins: u32,
+    pub total_consents: u32,
+    pub trusted_contacts_count: u32,
+    pub crisis_audit_count: u32,
+    pub processing_preference: Option<ProcessingPreference>,
+    pub research_opted_in: bool,
+    pub tone_preference: TonePreference,
+    pub sqlcipher_encrypted: bool,
+    pub trusted_circle_separate_key: bool,
+    pub cloud_synced_email: Option<String>,
+    pub oldest_check_in: Option<DateTime<Utc>>,
+    pub newest_check_in: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DataExportBundle {
+    pub format: String,
+    pub filename: String,
+    pub content: String,
+    pub exported_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteAccountResult {
+    pub local_wiped: bool,
+    pub cloud_deleted: bool,
+    pub message: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PocStatusReport {

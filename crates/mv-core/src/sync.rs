@@ -222,6 +222,103 @@ impl CloudSyncClient {
         })
     }
 
+    /// Dispatches Trusted Circle crisis notifications via Axum API (Twilio/MessageBird redundant
+    /// router) with graceful offline fallback to manual 1-tap SMS and local audit logging (Story 4.6).
+    pub async fn notify_trusted_circle(
+        &self,
+        store: &EncryptedStore,
+        request: &mv_shared::TrustedCircleAlertRequest,
+    ) -> Result<mv_shared::TrustedCircleAlertResult, AppError> {
+        if !request.user_confirmed {
+            return Err(AppError::Validation(
+                "User confirmation is required before notifying Trusted Circle contacts"
+                    .to_string(),
+            ));
+        }
+        if request.contacts.is_empty() {
+            return Err(AppError::Validation(
+                "No Trusted Circle contacts configured to notify".to_string(),
+            ));
+        }
+
+        if let Some(session) = store.load_cloud_session()? {
+            let url = format!("{}/v1/crisis/notify", self.base_url);
+            if let Ok(resp) = self
+                .http
+                .post(&url)
+                .bearer_auth(&session.access_token)
+                .json(request)
+                .send()
+                .await
+                && resp.status().is_success()
+                && let Ok(mut remote) = resp.json::<mv_shared::TrustedCircleAlertResult>().await
+            {
+                let audit = store.record_crisis_audit(
+                    "trusted_circle_notified",
+                    request.severity,
+                    &format!(
+                        "Notified {} contact(s) via {}",
+                        remote.sent_count,
+                        remote.delivered_channels.join(", ")
+                    ),
+                )?;
+                remote.audit_entry = audit;
+                return Ok(remote);
+            }
+        }
+
+        // Graceful offline/local fallback (Story 7.4 / 4.6): audit locally and signal manual SMS
+        let audit = store.record_crisis_audit(
+            "trusted_circle_manual_fallback",
+            request.severity,
+            &format!(
+                "Cloud SMS unavailable; prepared manual call/SMS for {} contact(s).",
+                request.contacts.len()
+            ),
+        )?;
+        Ok(mv_shared::TrustedCircleAlertResult {
+            sent_count: 0,
+            delivered_channels: vec!["manual_sms_fallback".to_string()],
+            fallback_manual_sms: true,
+            audit_entry: audit,
+        })
+    }
+
+    /// Deletes the remote cloud account if signed in and wipes all local encrypted SQLCipher data (Story 5.3).
+    pub async fn delete_all_data(
+        &self,
+        store: &EncryptedStore,
+    ) -> Result<mv_shared::DeleteAccountResult, AppError> {
+        let mut cloud_deleted = false;
+        if let Some(session) = store.load_cloud_session()? {
+            let url = format!("{}/v1/account", self.base_url);
+            if let Ok(resp) = self
+                .http
+                .delete(&url)
+                .bearer_auth(&session.access_token)
+                .send()
+                .await
+                && (resp.status().is_success() || resp.status().as_u16() == 404)
+            {
+                cloud_deleted = true;
+            }
+        }
+
+        store.delete_all_local_data()?;
+        let message = if cloud_deleted {
+            "All local SQLCipher data and cloud account records have been permanently deleted."
+                .to_string()
+        } else {
+            "All local SQLCipher vault records have been permanently wiped.".to_string()
+        };
+
+        Ok(mv_shared::DeleteAccountResult {
+            local_wiped: true,
+            cloud_deleted,
+            message,
+        })
+    }
+
     async fn refresh_session(&self, refresh_token: &str) -> Result<AuthTokensResponse, AppError> {
         let url = format!("{}/v1/auth/refresh", self.base_url);
         let resp = self

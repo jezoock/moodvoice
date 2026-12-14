@@ -67,6 +67,126 @@ export interface CachedPatternSummary {
   generatedAt: string;
 }
 
+export type TonePreference = 'auto' | 'standard' | 'neutral' | 'clinical';
+export type CrisisSeverity = 'none' | 'elevated' | 'high' | 'critical';
+
+export interface PatternInsight {
+  kind: string;
+  title: string;
+  narrative: string;
+  confidence: number;
+  timeframeDays: number;
+}
+
+export interface TriggerCorrelation {
+  triggerLabel: string;
+  occurrences: number;
+  avgReadiness: number;
+  impactDelta: number;
+  description: string;
+}
+
+export interface RecoveryPrediction {
+  isDipping: boolean;
+  expectedRecoveryDays: number | null;
+  confidence: number;
+  guidance: string;
+}
+
+export interface GuidanceRecommendation {
+  id: string;
+  category: string;
+  title: string;
+  description: string;
+  actionLabel: string;
+  actionRoute: string | null;
+  externalUri: string | null;
+}
+
+export interface MusicPlaylist {
+  id: string;
+  title: string;
+  moodTarget: string;
+  provider: string;
+  description: string;
+  uri: string;
+}
+
+export interface PatternIntelligenceReport {
+  periodDays: number;
+  checkInCount: number;
+  averageReadiness: number | null;
+  dominantEmotion: Emotion | null;
+  trendDirection: string;
+  patterns: PatternInsight[];
+  triggers: TriggerCorrelation[];
+  recovery: RecoveryPrediction;
+  monthlyNarrative: string;
+  recommendations: GuidanceRecommendation[];
+  playlists: MusicPlaylist[];
+  generatedAt: string;
+}
+
+export interface CrisisAssessment {
+  severity: CrisisSeverity;
+  recommendedTone: ToneLevel;
+  triggersImOkayPrompt: boolean;
+  reasons: string[];
+  notifyEligibleContacts: number;
+  postCrisisFollowUpDue: boolean;
+}
+
+export interface CrisisAuditEntry {
+  id: number;
+  eventType: string;
+  severity: CrisisSeverity;
+  details: string;
+  timestamp: string;
+}
+
+export interface TrustedCircleAlertResult {
+  sentCount: number;
+  deliveredChannels: string[];
+  fallbackManualSms: boolean;
+  auditEntry: CrisisAuditEntry;
+}
+
+export interface ProfessionalResource {
+  name: string;
+  category: string;
+  description: string;
+  region: string;
+  uri: string;
+}
+
+export interface DataOwnershipSummary {
+  totalCheckIns: number;
+  totalConsents: number;
+  trustedContactsCount: number;
+  crisisAuditCount: number;
+  processingPreference: ProcessingPreference | null;
+  researchOptedIn: boolean;
+  tonePreference: TonePreference;
+  sqlcipherEncrypted: boolean;
+  trustedCircleSeparateKey: boolean;
+  cloudSyncedEmail: string | null;
+  oldestCheckIn: string | null;
+  newestCheckIn: string | null;
+}
+
+export interface DataExportBundle {
+  format: string;
+  filename: string;
+  content: string;
+  exportedAt: string;
+}
+
+export interface DeleteAccountResult {
+  localWiped: boolean;
+  cloudDeleted: boolean;
+  message: string;
+}
+
 export interface BaselineComparison {
   currentScore: number;
   baselineAverage: number | null;
@@ -618,6 +738,314 @@ export async function triggerSyncNow(): Promise<SyncStatus> {
     return structuredClone(previewStore.sync);
   }
   return invoke<SyncStatus>('trigger_sync_now');
+}
+
+// --- Phase 4 IPC Wrappers (Epics 3, 4 & 5) ---
+
+let previewTonePref: TonePreference = 'auto';
+let previewResearchOptIn = false;
+const previewAudits: CrisisAuditEntry[] = [];
+
+const PREVIEW_PRO_RESOURCES: ProfessionalResource[] = [
+  {
+    name: 'Mon Soutien Psy (Assurance Maladie)',
+    category: 'Reimbursed Therapy',
+    description: 'Up to 12 reimbursed psychologist sessions per year across France.',
+    region: 'FR',
+    uri: 'https://monsoutienpsy.ameli.fr/',
+  },
+  {
+    name: 'Psychology Today Therapist Directory',
+    category: 'Licensed Therapists',
+    description: 'Filter licensed therapists by insurance, specialty, and tele-health.',
+    region: 'US',
+    uri: 'https://www.psychologytoday.com/us/therapists',
+  },
+  {
+    name: 'NHS Talking Therapies',
+    category: 'Public Therapy',
+    description: 'Free, confidential evidence-based talking therapies in England.',
+    region: 'UK',
+    uri: 'https://www.nhs.uk/mental-health/talking-therapies-medicine-treatments/',
+  },
+  {
+    name: 'Find A Helpline — Global Directory',
+    category: 'International Care',
+    description: 'Verified mental health professionals and free support in 130+ countries.',
+    region: 'INTL',
+    uri: 'https://findahelpline.com/',
+  },
+];
+
+export async function getPatternIntelligence(days = 30): Promise<PatternIntelligenceReport> {
+  if (!isTauriRuntime()) {
+    const list = await getCheckInHistory(days);
+    const avg =
+      list.length > 0
+        ? Math.round((list.reduce((a, b) => a + b.readinessScore, 0) / list.length) * 10) / 10
+        : null;
+    const latest = list[0];
+    const dipping = latest ? latest.readinessScore <= 4 : false;
+    return {
+      periodDays: days,
+      checkInCount: list.length,
+      averageReadiness: avg,
+      dominantEmotion: latest ? (latest.confirmedEmotion ?? latest.emotionDetected) : null,
+      trendDirection: dipping ? 'dipping' : 'steady',
+      patterns:
+        list.length >= 2
+          ? [
+              {
+                kind: 'consistent_baseline',
+                title: 'Consistent emotional rhythm',
+                narrative: `Your readiness averaged ${avg ?? 7}/10 across ${list.length} recent check-in(s).`,
+                confidence: 0.82,
+                timeframeDays: days,
+              },
+            ]
+          : [],
+      triggers: [],
+      recovery: {
+        isDipping: dipping,
+        expectedRecoveryDays: dipping ? 2 : null,
+        confidence: 0.72,
+        guidance: dipping
+          ? 'Dips like this typically rebound within ~2 days with light rest and reduced pressure.'
+          : 'You are near your personal baseline today — keep pacing gently.',
+      },
+      monthlyNarrative: `Across ${list.length} check-in(s) in the last ${days} days, your average readiness is ${avg ?? '—'}/10.`,
+      recommendations: [
+        {
+          id: 'breathing-coherent',
+          category: 'grounding',
+          title: '2-Minute Coherent Breathing',
+          description: 'Four cycles of 4s inhale / 6s exhale calm your nervous system.',
+          actionLabel: 'Start Breathing',
+          actionRoute: '/history#breathing',
+          externalUri: null,
+        },
+        {
+          id: 'deep-focus',
+          category: 'momentum',
+          title: 'Protect One Meaningful Block',
+          description: 'Channel your energy into one calm priority before checking messages.',
+          actionLabel: 'New Check-In',
+          actionRoute: '/check-in',
+          externalUri: null,
+        },
+      ],
+      playlists: [
+        {
+          id: 'spotify-calm',
+          title: 'Deep Ambient Calm',
+          moodTarget: 'Grounding & Focus',
+          provider: 'Spotify',
+          description: 'Slow ambient piano & acoustic soundscapes.',
+          uri: 'https://open.spotify.com/search/ambient%20calm%20piano',
+        },
+        {
+          id: 'apple-calm',
+          title: 'Acoustic Clarity',
+          moodTarget: 'Steady Energy',
+          provider: 'Apple Music',
+          description: 'Warm minimal instrumentals for quiet momentum.',
+          uri: 'https://music.apple.com/search?term=acoustic%20calm',
+        },
+      ],
+      generatedAt: new Date().toISOString(),
+    };
+  }
+  return invoke<PatternIntelligenceReport>('get_pattern_intelligence', { days });
+}
+
+export async function setTonePreference(preference: TonePreference): Promise<AppBootstrapState> {
+  if (!isTauriRuntime()) {
+    previewTonePref = preference;
+    if (preference !== 'auto') {
+      previewStore.boot.activeTone = preference;
+    }
+    return structuredClone(previewStore.boot);
+  }
+  return invoke<AppBootstrapState>('set_tone_preference', { preference });
+}
+
+export async function getCrisisAssessment(): Promise<CrisisAssessment> {
+  if (!isTauriRuntime()) {
+    const latest = previewStore.checkIns[0];
+    const score = latest?.readinessScore ?? 7;
+    const high = score <= 2;
+    const elevated = score <= 3 && !high;
+    return {
+      severity: high ? 'high' : elevated ? 'elevated' : 'none',
+      recommendedTone: high ? 'clinical' : elevated ? 'neutral' : previewStore.boot.activeTone,
+      triggersImOkayPrompt: high,
+      reasons: high ? ['Latest readiness score indicates high strain.'] : [],
+      notifyEligibleContacts: previewStore.contacts.length,
+      postCrisisFollowUpDue: previewAudits.some(
+        a => a.severity === 'high' || a.severity === 'critical',
+      ),
+    };
+  }
+  return invoke<CrisisAssessment>('get_crisis_assessment');
+}
+
+export async function respondImOkay(isOkay: boolean, note?: string): Promise<CrisisAuditEntry> {
+  if (!isTauriRuntime()) {
+    const entry: CrisisAuditEntry = {
+      id: previewAudits.length + 1,
+      eventType: isOkay ? 'im_okay_confirmed' : 'im_okay_needs_support',
+      severity: isOkay ? 'elevated' : 'high',
+      details: note || (isOkay ? 'User confirmed they are safe.' : 'User requested support.'),
+      timestamp: new Date().toISOString(),
+    };
+    previewAudits.unshift(entry);
+    return entry;
+  }
+  return invoke<CrisisAuditEntry>('respond_im_okay', { isOkay, note: note ?? null });
+}
+
+export async function completePostCrisisFollowup(note?: string): Promise<CrisisAuditEntry> {
+  if (!isTauriRuntime()) {
+    const entry: CrisisAuditEntry = {
+      id: previewAudits.length + 1,
+      eventType: 'post_crisis_followup_completed',
+      severity: 'none',
+      details: note || 'Completed gentle follow-up check.',
+      timestamp: new Date().toISOString(),
+    };
+    previewAudits.unshift(entry);
+    return entry;
+  }
+  return invoke<CrisisAuditEntry>('complete_post_crisis_followup', { note: note ?? null });
+}
+
+export async function notifyTrustedCircle(
+  message: string,
+  severity: CrisisSeverity,
+  userConfirmed: boolean,
+): Promise<TrustedCircleAlertResult> {
+  if (!isTauriRuntime()) {
+    const entry: CrisisAuditEntry = {
+      id: previewAudits.length + 1,
+      eventType: 'trusted_circle_notified',
+      severity,
+      details: `Preview alert for ${previewStore.contacts.length} contact(s): ${message}`,
+      timestamp: new Date().toISOString(),
+    };
+    previewAudits.unshift(entry);
+    return {
+      sentCount: previewStore.contacts.length,
+      deliveredChannels: ['preview_sms'],
+      fallbackManualSms: previewStore.contacts.length === 0,
+      auditEntry: entry,
+    };
+  }
+  return invoke<TrustedCircleAlertResult>('notify_trusted_circle', {
+    message,
+    severity,
+    userConfirmed,
+  });
+}
+
+export async function getProfessionalResources(region?: string): Promise<ProfessionalResource[]> {
+  if (!isTauriRuntime()) {
+    if (!region || region === 'ALL') return PREVIEW_PRO_RESOURCES;
+    return PREVIEW_PRO_RESOURCES.filter(r => r.region === region || r.region === 'INTL');
+  }
+  return invoke<ProfessionalResource[]>('get_professional_resources', {
+    region: region ?? null,
+  });
+}
+
+export async function getCrisisAuditLogs(days = 90): Promise<CrisisAuditEntry[]> {
+  if (!isTauriRuntime()) return structuredClone(previewAudits);
+  return invoke<CrisisAuditEntry[]>('get_crisis_audit_logs', { days });
+}
+
+export async function getDataOwnershipSummary(): Promise<DataOwnershipSummary> {
+  if (!isTauriRuntime()) {
+    return {
+      totalCheckIns: previewStore.checkIns.length,
+      totalConsents: previewStore.boot.hasBiometricConsent ? 1 : 0,
+      trustedContactsCount: previewStore.contacts.length,
+      crisisAuditCount: previewAudits.length,
+      processingPreference: previewStore.boot.processingPreference,
+      researchOptedIn: previewResearchOptIn,
+      tonePreference: previewTonePref,
+      sqlcipherEncrypted: false,
+      trustedCircleSeparateKey: true,
+      cloudSyncedEmail: previewStore.sync.cloudEmail,
+      oldestCheckIn: previewStore.checkIns.at(-1)?.timestamp ?? null,
+      newestCheckIn: previewStore.checkIns[0]?.timestamp ?? null,
+    };
+  }
+  return invoke<DataOwnershipSummary>('get_data_ownership_summary');
+}
+
+export async function exportUserData(format: 'csv' | 'json' | 'report'): Promise<DataExportBundle> {
+  if (!isTauriRuntime()) {
+    const date = new Date().toISOString().slice(0, 10);
+    const content =
+      format === 'csv'
+        ? 'timestamp,readiness_score,emotion\n' +
+          previewStore.checkIns
+            .map(c => `${c.timestamp},${c.readinessScore},${c.emotionDetected}`)
+            .join('\n')
+        : format === 'report'
+          ? `# MoodVoice Wellness Summary (${date})\n\nCheck-ins: ${previewStore.checkIns.length}\n`
+          : JSON.stringify({ checkIns: previewStore.checkIns, audits: previewAudits }, null, 2);
+    return {
+      format,
+      filename: `moodvoice-export-${date}.${format === 'report' ? 'md' : format}`,
+      content,
+      exportedAt: new Date().toISOString(),
+    };
+  }
+  return invoke<DataExportBundle>('export_user_data', { format });
+}
+
+export async function updateProcessingPreference(
+  preference: ProcessingPreference,
+): Promise<AppBootstrapState> {
+  if (!isTauriRuntime()) {
+    previewStore.boot.processingPreference = preference;
+    previewStore.boot.hasBiometricConsent = true;
+    return structuredClone(previewStore.boot);
+  }
+  return invoke<AppBootstrapState>('update_processing_preference', { preference });
+}
+
+export async function deleteAllData(): Promise<DeleteAccountResult> {
+  if (!isTauriRuntime()) {
+    previewStore.pin = null;
+    previewStore.contacts = [];
+    previewStore.checkIns = [];
+    previewAudits.length = 0;
+    previewResearchOptIn = false;
+    previewStore.sync.isSignedIn = false;
+    previewStore.sync.cloudEmail = null;
+    previewStore.boot = {
+      hasProfile: false,
+      authMethod: null,
+      isAuthenticated: false,
+      hasCompletedOnboarding: false,
+      hasBiometricConsent: false,
+      processingPreference: null,
+      hasResearchConsentChoice: false,
+      hasTrustedCircleSetup: false,
+      hasAcknowledgedDisclaimers: false,
+      hasCompletedFirstCheckIn: false,
+      activeTone: 'standard',
+      latestCheckIn: null,
+      baseline: null,
+    };
+    return {
+      localWiped: true,
+      cloudDeleted: false,
+      message: 'All preview vault records have been permanently wiped.',
+    };
+  }
+  return invoke<DeleteAccountResult>('delete_all_data');
 }
 
 export async function runPocPipeline(): Promise<PocStatusReport> {
