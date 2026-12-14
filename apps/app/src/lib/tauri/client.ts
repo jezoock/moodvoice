@@ -313,6 +313,11 @@ export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
+/** Plain JSON clone safe for Svelte 5 `$state` reactive proxies (unlike `structuredClone`). */
+function clonePlain<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 // In-memory browser preview store so the full Epic 1-2 & Epic 7 flows can be tested in `pnpm dev:web`.
 const previewStore = {
   pin: null as string | null,
@@ -397,7 +402,7 @@ const OFFLINE_HOTLINES: CrisisHotline[] = [
 ];
 
 export async function bootstrapAppState(): Promise<AppBootstrapState> {
-  if (!isTauriRuntime()) return structuredClone(previewStore.boot);
+  if (!isTauriRuntime()) return clonePlain(previewStore.boot);
   return invoke<AppBootstrapState>('bootstrap_app_state');
 }
 
@@ -408,7 +413,7 @@ export async function setupPinAuth(pin: string): Promise<AppBootstrapState> {
     previewStore.boot.hasProfile = true;
     previewStore.boot.authMethod = 'pin';
     previewStore.boot.isAuthenticated = true;
-    return structuredClone(previewStore.boot);
+    return clonePlain(previewStore.boot);
   }
   return invoke<AppBootstrapState>('setup_pin_auth', { pin });
 }
@@ -441,7 +446,7 @@ export async function lockSession(): Promise<void> {
 export async function completeOnboarding(): Promise<AppBootstrapState> {
   if (!isTauriRuntime()) {
     previewStore.boot.hasCompletedOnboarding = true;
-    return structuredClone(previewStore.boot);
+    return clonePlain(previewStore.boot);
   }
   return invoke<AppBootstrapState>('complete_onboarding');
 }
@@ -466,13 +471,13 @@ export async function saveBiometricConsent(
 export async function saveResearchConsent(optedIn: boolean): Promise<AppBootstrapState> {
   if (!isTauriRuntime()) {
     previewStore.boot.hasResearchConsentChoice = true;
-    return structuredClone(previewStore.boot);
+    return clonePlain(previewStore.boot);
   }
   return invoke<AppBootstrapState>('save_research_consent', { optedIn });
 }
 
 export async function getTrustedContacts(): Promise<TrustedContact[]> {
-  if (!isTauriRuntime()) return structuredClone(previewStore.contacts);
+  if (!isTauriRuntime()) return clonePlain(previewStore.contacts);
   return invoke<TrustedContact[]>('get_trusted_contacts');
 }
 
@@ -480,9 +485,9 @@ export async function saveTrustedContacts(
   contacts: TrustedContact[],
 ): Promise<AppBootstrapState> {
   if (!isTauriRuntime()) {
-    previewStore.contacts = structuredClone(contacts);
+    previewStore.contacts = clonePlain(contacts);
     previewStore.boot.hasTrustedCircleSetup = true;
-    return structuredClone(previewStore.boot);
+    return clonePlain(previewStore.boot);
   }
   return invoke<AppBootstrapState>('save_trusted_contacts', { contacts });
 }
@@ -490,7 +495,7 @@ export async function saveTrustedContacts(
 export async function skipTrustedCircle(): Promise<AppBootstrapState> {
   if (!isTauriRuntime()) {
     previewStore.boot.hasTrustedCircleSetup = true;
-    return structuredClone(previewStore.boot);
+    return clonePlain(previewStore.boot);
   }
   return invoke<AppBootstrapState>('skip_trusted_circle');
 }
@@ -498,7 +503,7 @@ export async function skipTrustedCircle(): Promise<AppBootstrapState> {
 export async function acknowledgeDisclaimers(): Promise<AppBootstrapState> {
   if (!isTauriRuntime()) {
     previewStore.boot.hasAcknowledgedDisclaimers = true;
-    return structuredClone(previewStore.boot);
+    return clonePlain(previewStore.boot);
   }
   return invoke<AppBootstrapState>('acknowledge_disclaimers');
 }
@@ -649,14 +654,14 @@ export async function confirmCheckIn(
 }
 
 export async function getRecentCheckIns(limit = 10): Promise<CheckInRecord[]> {
-  if (!isTauriRuntime()) return structuredClone(previewStore.checkIns.slice(0, limit));
+  if (!isTauriRuntime()) return clonePlain(previewStore.checkIns.slice(0, limit));
   return invoke<CheckInRecord[]>('get_recent_check_ins', { limit });
 }
 
 export async function getCheckInHistory(days = 7): Promise<CheckInRecord[]> {
   if (!isTauriRuntime()) {
     const cutoff = Date.now() - days * 24 * 3600 * 1000;
-    return structuredClone(
+    return clonePlain(
       previewStore.checkIns.filter(c => new Date(c.timestamp).getTime() >= cutoff),
     );
   }
@@ -701,7 +706,7 @@ export async function getCachedPatternSummary(
 export async function getSyncStatus(): Promise<SyncStatus> {
   if (!isTauriRuntime()) {
     previewStore.sync.isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
-    return structuredClone(previewStore.sync);
+    return clonePlain(previewStore.sync);
   }
   return invoke<SyncStatus>('get_sync_status');
 }
@@ -722,7 +727,7 @@ export async function cloudRegister(
       lastSyncedAt: new Date().toISOString(),
       lastError: null,
     };
-    return structuredClone(previewStore.sync);
+    return clonePlain(previewStore.sync);
   }
   return invoke<SyncStatus>('cloud_register', {
     email,
@@ -748,7 +753,7 @@ export async function cloudLogin(
       lastSyncedAt: new Date().toISOString(),
       lastError: null,
     };
-    return structuredClone(previewStore.sync);
+    return clonePlain(previewStore.sync);
   }
   return invoke<SyncStatus>('cloud_login', {
     email,
@@ -763,7 +768,7 @@ export async function cloudLogout(): Promise<SyncStatus> {
     previewStore.sync.isSignedIn = false;
     previewStore.sync.cloudEmail = null;
     previewStore.sync.lastError = null;
-    return structuredClone(previewStore.sync);
+    return clonePlain(previewStore.sync);
   }
   return invoke<SyncStatus>('cloud_logout');
 }
@@ -777,7 +782,7 @@ export async function triggerSyncNow(): Promise<SyncStatus> {
       previewStore.sync.lastSyncedAt = new Date().toISOString();
       previewStore.sync.lastError = null;
     }
-    return structuredClone(previewStore.sync);
+    return clonePlain(previewStore.sync);
   }
   return invoke<SyncStatus>('trigger_sync_now');
 }
@@ -906,7 +911,7 @@ export async function setTonePreference(preference: TonePreference): Promise<App
     if (preference !== 'auto') {
       previewStore.boot.activeTone = preference;
     }
-    return structuredClone(previewStore.boot);
+    return clonePlain(previewStore.boot);
   }
   return invoke<AppBootstrapState>('set_tone_preference', { preference });
 }
@@ -1000,7 +1005,7 @@ export async function getProfessionalResources(region?: string): Promise<Profess
 }
 
 export async function getCrisisAuditLogs(days = 90): Promise<CrisisAuditEntry[]> {
-  if (!isTauriRuntime()) return structuredClone(previewAudits);
+  if (!isTauriRuntime()) return clonePlain(previewAudits);
   return invoke<CrisisAuditEntry[]>('get_crisis_audit_logs', { days });
 }
 
@@ -1052,7 +1057,7 @@ export async function updateProcessingPreference(
   if (!isTauriRuntime()) {
     previewStore.boot.processingPreference = preference;
     previewStore.boot.hasBiometricConsent = true;
-    return structuredClone(previewStore.boot);
+    return clonePlain(previewStore.boot);
   }
   return invoke<AppBootstrapState>('update_processing_preference', { preference });
 }
@@ -1108,7 +1113,7 @@ let previewNotifSettings: NotificationSettings = {
 };
 
 export async function getNotificationSettings(): Promise<NotificationSettings> {
-  if (!isTauriRuntime()) return structuredClone(previewNotifSettings);
+  if (!isTauriRuntime()) return clonePlain(previewNotifSettings);
   return invoke<NotificationSettings>('get_notification_settings');
 }
 
@@ -1116,8 +1121,8 @@ export async function saveNotificationSettings(
   settings: NotificationSettings,
 ): Promise<NotificationSettings> {
   if (!isTauriRuntime()) {
-    previewNotifSettings = { ...structuredClone(settings), updatedAt: new Date().toISOString() };
-    return structuredClone(previewNotifSettings);
+    previewNotifSettings = { ...clonePlain(settings), updatedAt: new Date().toISOString() };
+    return clonePlain(previewNotifSettings);
   }
   return invoke<NotificationSettings>('save_notification_settings', { settings });
 }

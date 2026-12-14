@@ -23,6 +23,10 @@ jobs:
       - run: pnpm test:ui
       - run: pnpm test:web
       - run: pnpm typecheck
+      - name: Install Playwright Chromium
+        run: pnpm --filter @moodvoice/app exec playwright install --with-deps chromium
+      - name: Run Playwright E2E (Desktop + Mobile)
+        run: pnpm test:e2e
 
   rust:
     name: Rust Core, Axum API & Tauri 2 Check
