@@ -5,11 +5,32 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
+import { BreathingPattern, BreathingPhase } from "./components/breathing-pacer/breathing-pacer";
 import { ToneLevel } from "./components/coach-card/coach-card";
+import { TimelinePoint } from "./components/pattern-timeline/pattern-timeline";
 import { VoiceOrbState } from "./components/voice-orb/voice-orb";
+export { BreathingPattern, BreathingPhase } from "./components/breathing-pacer/breathing-pacer";
 export { ToneLevel } from "./components/coach-card/coach-card";
+export { TimelinePoint } from "./components/pattern-timeline/pattern-timeline";
 export { VoiceOrbState } from "./components/voice-orb/voice-orb";
 export namespace Components {
+    /**
+     * Light-DOM guided breathing pacer (Story 3.8).
+     * Emits `breathingPhase` on every transition so host platforms can trigger synchronized haptics.
+     * Respects `prefers-reduced-motion` while remaining clear via numeric countdown & live region.
+     */
+    interface MvBreathingPacer {
+        /**
+          * Breathing rhythm pattern: 'box' | '4-7-8' | 'calm'.
+          * @default 'calm'
+         */
+        "pattern": BreathingPattern;
+        /**
+          * Target number of cycles before pausing gently.
+          * @default 4
+         */
+        "targetCycles": number;
+    }
     /**
      * Light-DOM "Quiet Coach" adaptive response card.
      * Adjusts semantic visual cue and aria emphasis to Standard / Neutral / Clinical tone.
@@ -61,6 +82,28 @@ export namespace Components {
           * @default 'Support & Crisis Resources'
          */
         "label": string;
+    }
+    /**
+     * Light-DOM narrative Readiness Score trend timeline (Epic 3 / Stories 3.1, 3.2, 3.5).
+     * Displays chronological 1-10 readiness points with an optional baseline reference line
+     * and keyboard-accessible selection.
+     */
+    interface MvPatternTimeline {
+        /**
+          * Optional rolling personal baseline (1-10) drawn as a horizontal guide line.
+          * @default null
+         */
+        "baseline": number | null;
+        /**
+          * Narrative headline summarizing the timeframe.
+          * @default 'Readiness Trend'
+         */
+        "heading": string;
+        /**
+          * Chronological array of check-in data points (oldest to newest).
+          * @default []
+         */
+        "points": TimelinePoint[];
     }
     /**
      * Light-DOM accessible numeric PIN pad for mobile touch (>=48px keys) and desktop keyboard entry.
@@ -177,9 +220,17 @@ export namespace Components {
         "processing": boolean;
     }
 }
+export interface MvBreathingPacerCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLMvBreathingPacerElement;
+}
 export interface MvCrisisDockCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLMvCrisisDockElement;
+}
+export interface MvPatternTimelineCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLMvPatternTimelineElement;
 }
 export interface MvPinPadCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -190,6 +241,29 @@ export interface MvVoiceOrbCustomEvent<T> extends CustomEvent<T> {
     target: HTMLMvVoiceOrbElement;
 }
 declare global {
+    interface HTMLMvBreathingPacerElementEventMap {
+        "breathingPhase": { phase: BreathingPhase; seconds: number; cycle: number };
+        "breathingComplete": { cycles: number; pattern: BreathingPattern };
+    }
+    /**
+     * Light-DOM guided breathing pacer (Story 3.8).
+     * Emits `breathingPhase` on every transition so host platforms can trigger synchronized haptics.
+     * Respects `prefers-reduced-motion` while remaining clear via numeric countdown & live region.
+     */
+    interface HTMLMvBreathingPacerElement extends Components.MvBreathingPacer, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLMvBreathingPacerElementEventMap>(type: K, listener: (this: HTMLMvBreathingPacerElement, ev: MvBreathingPacerCustomEvent<HTMLMvBreathingPacerElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLMvBreathingPacerElementEventMap>(type: K, listener: (this: HTMLMvBreathingPacerElement, ev: MvBreathingPacerCustomEvent<HTMLMvBreathingPacerElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLMvBreathingPacerElement: {
+        prototype: HTMLMvBreathingPacerElement;
+        new (): HTMLMvBreathingPacerElement;
+    };
     /**
      * Light-DOM "Quiet Coach" adaptive response card.
      * Adjusts semantic visual cue and aria emphasis to Standard / Neutral / Clinical tone.
@@ -220,6 +294,28 @@ declare global {
     var HTMLMvCrisisDockElement: {
         prototype: HTMLMvCrisisDockElement;
         new (): HTMLMvCrisisDockElement;
+    };
+    interface HTMLMvPatternTimelineElementEventMap {
+        "pointSelect": string;
+    }
+    /**
+     * Light-DOM narrative Readiness Score trend timeline (Epic 3 / Stories 3.1, 3.2, 3.5).
+     * Displays chronological 1-10 readiness points with an optional baseline reference line
+     * and keyboard-accessible selection.
+     */
+    interface HTMLMvPatternTimelineElement extends Components.MvPatternTimeline, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLMvPatternTimelineElementEventMap>(type: K, listener: (this: HTMLMvPatternTimelineElement, ev: MvPatternTimelineCustomEvent<HTMLMvPatternTimelineElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLMvPatternTimelineElementEventMap>(type: K, listener: (this: HTMLMvPatternTimelineElement, ev: MvPatternTimelineCustomEvent<HTMLMvPatternTimelineElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLMvPatternTimelineElement: {
+        prototype: HTMLMvPatternTimelineElement;
+        new (): HTMLMvPatternTimelineElement;
     };
     interface HTMLMvPinPadElementEventMap {
         "pinChange": string;
@@ -285,8 +381,10 @@ declare global {
         new (): HTMLMvVoiceWaveformElement;
     };
     interface HTMLElementTagNameMap {
+        "mv-breathing-pacer": HTMLMvBreathingPacerElement;
         "mv-coach-card": HTMLMvCoachCardElement;
         "mv-crisis-dock": HTMLMvCrisisDockElement;
+        "mv-pattern-timeline": HTMLMvPatternTimelineElement;
         "mv-pin-pad": HTMLMvPinPadElement;
         "mv-readiness-ring": HTMLMvReadinessRingElement;
         "mv-voice-orb": HTMLMvVoiceOrbElement;
@@ -294,6 +392,31 @@ declare global {
     }
 }
 declare namespace LocalJSX {
+    /**
+     * Light-DOM guided breathing pacer (Story 3.8).
+     * Emits `breathingPhase` on every transition so host platforms can trigger synchronized haptics.
+     * Respects `prefers-reduced-motion` while remaining clear via numeric countdown & live region.
+     */
+    interface MvBreathingPacer {
+        /**
+          * Emitted when the user completes all target cycles.
+         */
+        "onBreathingComplete"?: (event: MvBreathingPacerCustomEvent<{ cycles: number; pattern: BreathingPattern }>) => void;
+        /**
+          * Emitted on each phase change to trigger subtle haptics (Story 3.8).
+         */
+        "onBreathingPhase"?: (event: MvBreathingPacerCustomEvent<{ phase: BreathingPhase; seconds: number; cycle: number }>) => void;
+        /**
+          * Breathing rhythm pattern: 'box' | '4-7-8' | 'calm'.
+          * @default 'calm'
+         */
+        "pattern"?: BreathingPattern;
+        /**
+          * Target number of cycles before pausing gently.
+          * @default 4
+         */
+        "targetCycles"?: number;
+    }
     /**
      * Light-DOM "Quiet Coach" adaptive response card.
      * Adjusts semantic visual cue and aria emphasis to Standard / Neutral / Clinical tone.
@@ -349,6 +472,32 @@ declare namespace LocalJSX {
           * Emitted when the user taps the crisis resource trigger.
          */
         "onCrisisOpen"?: (event: MvCrisisDockCustomEvent<void>) => void;
+    }
+    /**
+     * Light-DOM narrative Readiness Score trend timeline (Epic 3 / Stories 3.1, 3.2, 3.5).
+     * Displays chronological 1-10 readiness points with an optional baseline reference line
+     * and keyboard-accessible selection.
+     */
+    interface MvPatternTimeline {
+        /**
+          * Optional rolling personal baseline (1-10) drawn as a horizontal guide line.
+          * @default null
+         */
+        "baseline"?: number | null;
+        /**
+          * Narrative headline summarizing the timeframe.
+          * @default 'Readiness Trend'
+         */
+        "heading"?: string;
+        /**
+          * Emits the selected point id when a user clicks or presses Enter on a bar.
+         */
+        "onPointSelect"?: (event: MvPatternTimelineCustomEvent<string>) => void;
+        /**
+          * Chronological array of check-in data points (oldest to newest).
+          * @default []
+         */
+        "points"?: TimelinePoint[];
     }
     /**
      * Light-DOM accessible numeric PIN pad for mobile touch (>=48px keys) and desktop keyboard entry.
@@ -477,6 +626,10 @@ declare namespace LocalJSX {
         "processing"?: boolean;
     }
 
+    interface MvBreathingPacerAttributes {
+        "pattern": BreathingPattern;
+        "targetCycles": number;
+    }
     interface MvCoachCardAttributes {
         "emotion": string;
         "tone": ToneLevel;
@@ -488,6 +641,10 @@ declare namespace LocalJSX {
         "elevated": boolean;
         "label": string;
         "compact": boolean;
+    }
+    interface MvPatternTimelineAttributes {
+        "baseline": number | null;
+        "heading": string;
     }
     interface MvPinPadAttributes {
         "length": number;
@@ -516,8 +673,10 @@ declare namespace LocalJSX {
     }
 
     interface IntrinsicElements {
+        "mv-breathing-pacer": Omit<MvBreathingPacer, keyof MvBreathingPacerAttributes> & { [K in keyof MvBreathingPacer & keyof MvBreathingPacerAttributes]?: MvBreathingPacer[K] } & { [K in keyof MvBreathingPacer & keyof MvBreathingPacerAttributes as `attr:${K}`]?: MvBreathingPacerAttributes[K] } & { [K in keyof MvBreathingPacer & keyof MvBreathingPacerAttributes as `prop:${K}`]?: MvBreathingPacer[K] };
         "mv-coach-card": Omit<MvCoachCard, keyof MvCoachCardAttributes> & { [K in keyof MvCoachCard & keyof MvCoachCardAttributes]?: MvCoachCard[K] } & { [K in keyof MvCoachCard & keyof MvCoachCardAttributes as `attr:${K}`]?: MvCoachCardAttributes[K] } & { [K in keyof MvCoachCard & keyof MvCoachCardAttributes as `prop:${K}`]?: MvCoachCard[K] };
         "mv-crisis-dock": Omit<MvCrisisDock, keyof MvCrisisDockAttributes> & { [K in keyof MvCrisisDock & keyof MvCrisisDockAttributes]?: MvCrisisDock[K] } & { [K in keyof MvCrisisDock & keyof MvCrisisDockAttributes as `attr:${K}`]?: MvCrisisDockAttributes[K] } & { [K in keyof MvCrisisDock & keyof MvCrisisDockAttributes as `prop:${K}`]?: MvCrisisDock[K] };
+        "mv-pattern-timeline": Omit<MvPatternTimeline, keyof MvPatternTimelineAttributes> & { [K in keyof MvPatternTimeline & keyof MvPatternTimelineAttributes]?: MvPatternTimeline[K] } & { [K in keyof MvPatternTimeline & keyof MvPatternTimelineAttributes as `attr:${K}`]?: MvPatternTimelineAttributes[K] } & { [K in keyof MvPatternTimeline & keyof MvPatternTimelineAttributes as `prop:${K}`]?: MvPatternTimeline[K] };
         "mv-pin-pad": Omit<MvPinPad, keyof MvPinPadAttributes> & { [K in keyof MvPinPad & keyof MvPinPadAttributes]?: MvPinPad[K] } & { [K in keyof MvPinPad & keyof MvPinPadAttributes as `attr:${K}`]?: MvPinPadAttributes[K] } & { [K in keyof MvPinPad & keyof MvPinPadAttributes as `prop:${K}`]?: MvPinPad[K] };
         "mv-readiness-ring": Omit<MvReadinessRing, keyof MvReadinessRingAttributes> & { [K in keyof MvReadinessRing & keyof MvReadinessRingAttributes]?: MvReadinessRing[K] } & { [K in keyof MvReadinessRing & keyof MvReadinessRingAttributes as `attr:${K}`]?: MvReadinessRingAttributes[K] } & { [K in keyof MvReadinessRing & keyof MvReadinessRingAttributes as `prop:${K}`]?: MvReadinessRing[K] };
         "mv-voice-orb": Omit<MvVoiceOrb, keyof MvVoiceOrbAttributes> & { [K in keyof MvVoiceOrb & keyof MvVoiceOrbAttributes]?: MvVoiceOrb[K] } & { [K in keyof MvVoiceOrb & keyof MvVoiceOrbAttributes as `attr:${K}`]?: MvVoiceOrbAttributes[K] } & { [K in keyof MvVoiceOrb & keyof MvVoiceOrbAttributes as `prop:${K}`]?: MvVoiceOrb[K] };
@@ -529,6 +688,12 @@ declare module "@stencil/core" {
     export namespace JSX {
         interface IntrinsicElements {
             /**
+             * Light-DOM guided breathing pacer (Story 3.8).
+             * Emits `breathingPhase` on every transition so host platforms can trigger synchronized haptics.
+             * Respects `prefers-reduced-motion` while remaining clear via numeric countdown & live region.
+             */
+            "mv-breathing-pacer": LocalJSX.IntrinsicElements["mv-breathing-pacer"] & JSXBase.HTMLAttributes<HTMLMvBreathingPacerElement>;
+            /**
              * Light-DOM "Quiet Coach" adaptive response card.
              * Adjusts semantic visual cue and aria emphasis to Standard / Neutral / Clinical tone.
              */
@@ -538,6 +703,12 @@ declare module "@stencil/core" {
              * Calm and unobtrusive in standard/neutral states, highlighted in clinical/crisis mode.
              */
             "mv-crisis-dock": LocalJSX.IntrinsicElements["mv-crisis-dock"] & JSXBase.HTMLAttributes<HTMLMvCrisisDockElement>;
+            /**
+             * Light-DOM narrative Readiness Score trend timeline (Epic 3 / Stories 3.1, 3.2, 3.5).
+             * Displays chronological 1-10 readiness points with an optional baseline reference line
+             * and keyboard-accessible selection.
+             */
+            "mv-pattern-timeline": LocalJSX.IntrinsicElements["mv-pattern-timeline"] & JSXBase.HTMLAttributes<HTMLMvPatternTimelineElement>;
             /**
              * Light-DOM accessible numeric PIN pad for mobile touch (>=48px keys) and desktop keyboard entry.
              * Emits `pinChange` on every digit change and `pinComplete` once `length` digits are entered.

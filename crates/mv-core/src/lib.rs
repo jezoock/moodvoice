@@ -1,9 +1,15 @@
+pub mod audio;
+pub mod cloud;
+pub mod crisis;
 pub mod crypto;
 pub mod db;
 pub mod emotion;
 pub mod hotlines;
 pub mod keystore;
 pub mod mfcc;
+pub mod notifications;
+pub mod patterns;
+pub mod sync;
 
 use std::path::Path;
 use std::time::Instant;
@@ -12,8 +18,14 @@ use mv_shared::{
     AppError, CheckInSubmissionResult, PocStatusReport, ProcessingPreference,
 };
 
+pub use audio::{
+    AudioBuffer, MAX_AUDIO_RETENTION, SilenceDetector, TARGET_SAMPLE_RATE, decode_pcm_i16_le,
+    encode_pcm_i16_le, resample_mono, rms_amplitude, wipe_audio_bytes,
+};
+pub use cloud::{CloudSerClient, process_audio_with_preference};
+pub use crisis::{assess_crisis_state, professional_resources};
 pub use crypto::{decrypt_trusted_circle, encrypt_trusted_circle, hash_pin, verify_pin};
-pub use db::EncryptedStore;
+pub use db::{CloudSession, EncryptedStore};
 pub use emotion::{
     EmotionDetectionResult, EmotionDetector, TractEmotionDetector, calculate_baseline,
     generate_coach_response,
@@ -21,9 +33,15 @@ pub use emotion::{
 pub use hotlines::crisis_hotlines;
 pub use keystore::{KeyProvider, MemoryKeyProvider, OsKeyProvider, VaultKeys};
 pub use mfcc::{MfccConfig, MfccExtractor};
+pub use notifications::{
+    build_widget_snapshot, evaluate_notification, is_within_quiet_hours,
+    write_widget_snapshot_file,
+};
+pub use patterns::analyze_pattern_intelligence;
+pub use sync::CloudSyncClient;
 
 /// Synthesizes a short 16 kHz harmonic sample when running guided demo / desktop preview check-in
-/// without a live audio buffer yet (replaced by `tauri-plugin-mv-audio` stream in Phase 2).
+/// without a live hardware microphone available.
 pub fn synthesize_demo_voice_pcm(sample_rate: usize, duration_ms: u32, pitch_hz: f64) -> Vec<f64> {
     let clamped_ms = duration_ms.clamp(400, 5_000) as usize;
     let total_samples = (sample_rate * clamped_ms) / 1000;
@@ -44,11 +62,11 @@ pub fn perform_edge_check_in(
     sample_rate: usize,
     duration_ms: u32,
 ) -> Result<CheckInSubmissionResult, AppError> {
-    let consent = store.latest_consent()?.ok_or_else(|| {
-        AppError::ConsentRequired(
+    if store.latest_consent()?.is_none() {
+        return Err(AppError::ConsentRequired(
             "Explicit biometric voice consent is required before voice analysis (BIPA)".to_string(),
-        )
-    })?;
+        ));
+    }
 
     let owned_demo;
     let samples: &[f64] = match pcm_samples {
@@ -65,7 +83,7 @@ pub fn perform_edge_check_in(
 
     let record = emotion::build_check_in_record(
         &detection,
-        consent.processing_preference,
+        ProcessingPreference::Edge,
         duration_ms.max(400),
     );
     let saved = store.insert_check_in(&record)?;
@@ -75,6 +93,7 @@ pub fn perform_edge_check_in(
     Ok(CheckInSubmissionResult {
         record: saved,
         baseline,
+        used_edge_fallback: false,
     })
 }
 
@@ -147,5 +166,6 @@ mod tests {
         let result = perform_edge_check_in(&store, None, 16_000, 1200).expect("check-in ok");
         assert!((1..=10).contains(&result.record.readiness_score));
         assert_eq!(result.baseline.sample_count, 1);
+        assert!(!result.used_edge_fallback);
     }
 }

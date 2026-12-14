@@ -63,5 +63,22 @@ declare namespace svelteHTML {
       oncrisisOpen?: (event: CustomEvent<void>) => void;
       [key: string]: unknown;
     };
+    'mv-breathing-pacer': {
+      pattern?: 'box' | '4-7-8' | 'calm';
+      'target-cycles'?: number;
+      targetCycles?: number;
+      onbreathingPhase?: (
+        event: CustomEvent<{ phase: string; seconds: number; cycle: number }>,
+      ) => void;
+      onbreathingComplete?: (event: CustomEvent<{ cycles: number; pattern: string }>) => void;
+      [key: string]: unknown;
+    };
+    'mv-pattern-timeline': {
+      points?: Array<{ id: string; label: string; score: number; emotion: string }>;
+      baseline?: number | null;
+      heading?: string;
+      onpointSelect?: (event: CustomEvent<string>) => void;
+      [key: string]: unknown;
+    };
   }
 }

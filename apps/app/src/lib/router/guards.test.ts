@@ -35,7 +35,17 @@ describe('MoodVoice compliance route guards', () => {
     expect(resolveGuardRedirect('/check-in', state)).toBe('/consent');
   });
 
-  it('allows home once full onboarding & consent funnel is complete', () => {
+  it('allows home, history, notifications, and settings once full onboarding & consent funnel is complete', () => {
     expect(resolveGuardRedirect('/', baseState())).toBeNull();
+    expect(resolveGuardRedirect('/history', baseState())).toBeNull();
+    expect(resolveGuardRedirect('/notifications', baseState())).toBeNull();
+    expect(resolveGuardRedirect('/settings', baseState())).toBeNull();
+  });
+
+  it('redirects /history, /notifications, and /settings back to /auth when session is locked', () => {
+    const locked = baseState({ isAuthenticated: false });
+    expect(resolveGuardRedirect('/history', locked)).toBe('/auth');
+    expect(resolveGuardRedirect('/notifications', locked)).toBe('/auth');
+    expect(resolveGuardRedirect('/settings', locked)).toBe('/auth');
   });
 });

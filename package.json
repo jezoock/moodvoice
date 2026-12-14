@@ -17,6 +17,7 @@
     "test:theme": "pnpm --filter @moodvoice/theme test",
     "test:ui": "pnpm --filter @moodvoice/ui test",
     "test:web": "pnpm --filter @moodvoice/app test",
+    "test:e2e": "pnpm --filter @moodvoice/app test:e2e",
     "test:rust": "cargo test --workspace",
     "test": "pnpm test:theme && pnpm test:ui && pnpm test:web && pnpm test:rust",
     "typecheck": "pnpm -r typecheck"

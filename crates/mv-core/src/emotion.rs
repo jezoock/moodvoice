@@ -294,6 +294,7 @@ pub fn build_check_in_record(
 
     CheckInRecord {
         id: 0,
+        client_uuid: uuid::Uuid::new_v4(),
         readiness_score: score,
         emotion_detected: detection.primary_emotion,
         processing_type,

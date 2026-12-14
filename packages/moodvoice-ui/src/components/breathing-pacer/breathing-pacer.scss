@@ -1,0 +1,116 @@
+mv-breathing-pacer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.25rem;
+  border-radius: 16px;
+  border: 1px solid var(--mv-border-subtle, rgba(255, 255, 255, 0.12));
+  background: var(--mv-bg-surface, #16181a);
+
+  .mv-breathing-pacer__patterns {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .mv-breathing-pacer__chip {
+    min-height: 44px;
+    padding: 0.45rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--mv-border-subtle, rgba(255, 255, 255, 0.15));
+    background: var(--mv-bg-card, #1d2023);
+    color: var(--mv-text-primary, #f4f6f7);
+    font-size: 0.85rem;
+    cursor: pointer;
+
+    &--active {
+      background: var(--ds-color-primary-base, #5b9a8b);
+      border-color: var(--ds-color-primary-base, #5b9a8b);
+      color: #ffffff;
+    }
+  }
+
+  .mv-breathing-pacer__stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .mv-breathing-pacer__orb {
+    width: 170px;
+    height: 170px;
+    border-radius: 999px;
+    border: 3px solid var(--ds-color-primary-base, #5b9a8b);
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--ds-color-primary-base, #5b9a8b) 28%, transparent) 0%,
+      transparent 72%
+    );
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    transition: transform 900ms ease-in-out, opacity 600ms ease;
+    transform: scale(0.92);
+  }
+
+  &.mv-breathing-pacer--inhale .mv-breathing-pacer__orb {
+    transform: scale(1.1);
+  }
+
+  &.mv-breathing-pacer--hold .mv-breathing-pacer__orb {
+    transform: scale(1.1);
+  }
+
+  &.mv-breathing-pacer--exhale .mv-breathing-pacer__orb,
+  &.mv-breathing-pacer--rest .mv-breathing-pacer__orb {
+    transform: scale(0.86);
+  }
+
+  .mv-breathing-pacer__cue {
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--mv-text-primary, #f4f6f7);
+  }
+
+  .mv-breathing-pacer__timer {
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--ds-color-primary-base, #5b9a8b);
+  }
+
+  .mv-breathing-pacer__meta {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--mv-text-secondary, #a2abb3);
+  }
+
+  .mv-breathing-pacer__btn {
+    min-height: 48px;
+    padding: 0.65rem 1.25rem;
+    border-radius: 10px;
+    border: 1px solid var(--mv-border-subtle, rgba(255, 255, 255, 0.15));
+    background: var(--mv-bg-card, #1d2023);
+    color: var(--mv-text-primary, #f4f6f7);
+    font-weight: 600;
+    cursor: pointer;
+
+    &--primary {
+      background: var(--ds-color-primary-base, #5b9a8b);
+      border-color: var(--ds-color-primary-base, #5b9a8b);
+      color: #ffffff;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  mv-breathing-pacer .mv-breathing-pacer__orb {
+    transition: none;
+    transform: none !important;
+  }
+}

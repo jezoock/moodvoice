@@ -15,8 +15,10 @@ import { defineCustomElement as defineDsTitleBar } from 'dot-stash/components/ds
 import { defineCustomElement as defineDsToggle } from 'dot-stash/components/ds-toggle.js';
 import { defineCustomElement as defineDsTrigger } from 'dot-stash/components/ds-trigger.js';
 
+import { defineCustomElement as defineMvBreathingPacer } from '@moodvoice/ui/components/mv-breathing-pacer.js';
 import { defineCustomElement as defineMvCoachCard } from '@moodvoice/ui/components/mv-coach-card.js';
 import { defineCustomElement as defineMvCrisisDock } from '@moodvoice/ui/components/mv-crisis-dock.js';
+import { defineCustomElement as defineMvPatternTimeline } from '@moodvoice/ui/components/mv-pattern-timeline.js';
 import { defineCustomElement as defineMvPinPad } from '@moodvoice/ui/components/mv-pin-pad.js';
 import { defineCustomElement as defineMvReadinessRing } from '@moodvoice/ui/components/mv-readiness-ring.js';
 import { defineCustomElement as defineMvVoiceOrb } from '@moodvoice/ui/components/mv-voice-orb.js';
@@ -50,4 +52,6 @@ export function registerDesignSystem(): void {
   defineMvPinPad();
   defineMvVoiceOrb();
   defineMvCrisisDock();
+  defineMvBreathingPacer();
+  defineMvPatternTimeline();
 }
