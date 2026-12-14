@@ -187,6 +187,48 @@ export interface DeleteAccountResult {
   message: string;
 }
 
+export type NotificationCategory =
+  | 'morning_reminder'
+  | 'pattern_insight'
+  | 'weekly_summary'
+  | 'crisis_check_in';
+
+export interface NotificationSettings {
+  morningReminderEnabled: boolean;
+  morningReminderTime: string;
+  patternInsightsEnabled: boolean;
+  weeklySummaryEnabled: boolean;
+  weeklySummaryDay: string;
+  crisisCheckInsEnabled: boolean;
+  quietHoursEnabled: boolean;
+  quietHoursStart: string;
+  quietHoursEnd: string;
+  respectSystemDnd: boolean;
+  crisisDndOverride: boolean;
+  updatedAt: string;
+}
+
+export interface NotificationEvaluation {
+  category: NotificationCategory;
+  allowed: boolean;
+  bypassesDnd: boolean;
+  title: string;
+  body: string;
+  deepLink: string;
+  reason: string;
+}
+
+export interface WidgetSnapshot {
+  hasCheckInToday: boolean;
+  readinessScore: number | null;
+  baselineStatus: 'above' | 'at' | 'below' | 'building' | string;
+  baselineAverage: number | null;
+  lastCheckInIso: string | null;
+  deepLinkDashboard: string;
+  deepLinkCheckIn: string;
+  updatedAt: string;
+}
+
 export interface BaselineComparison {
   currentScore: number;
   baselineAverage: number | null;
@@ -1046,6 +1088,179 @@ export async function deleteAllData(): Promise<DeleteAccountResult> {
     };
   }
   return invoke<DeleteAccountResult>('delete_all_data');
+}
+
+// --- Phase 5 IPC Wrappers (Epic 6: Notifications, Quiet Hours & Widgets) ---
+
+let previewNotifSettings: NotificationSettings = {
+  morningReminderEnabled: false,
+  morningReminderTime: '07:00',
+  patternInsightsEnabled: false,
+  weeklySummaryEnabled: false,
+  weeklySummaryDay: 'sunday',
+  crisisCheckInsEnabled: true,
+  quietHoursEnabled: true,
+  quietHoursStart: '22:00',
+  quietHoursEnd: '07:00',
+  respectSystemDnd: true,
+  crisisDndOverride: true,
+  updatedAt: new Date().toISOString(),
+};
+
+export async function getNotificationSettings(): Promise<NotificationSettings> {
+  if (!isTauriRuntime()) return structuredClone(previewNotifSettings);
+  return invoke<NotificationSettings>('get_notification_settings');
+}
+
+export async function saveNotificationSettings(
+  settings: NotificationSettings,
+): Promise<NotificationSettings> {
+  if (!isTauriRuntime()) {
+    previewNotifSettings = { ...structuredClone(settings), updatedAt: new Date().toISOString() };
+    return structuredClone(previewNotifSettings);
+  }
+  return invoke<NotificationSettings>('save_notification_settings', { settings });
+}
+
+export async function evaluateNotificationPolicy(
+  category: NotificationCategory,
+  localHour: number,
+  localMinute: number,
+  systemDndActive: boolean,
+): Promise<NotificationEvaluation> {
+  if (!isTauriRuntime()) {
+    const s = previewNotifSettings;
+    const isCrisis = category === 'crisis_check_in';
+    const enabled =
+      category === 'morning_reminder'
+        ? s.morningReminderEnabled
+        : category === 'pattern_insight'
+          ? s.patternInsightsEnabled
+          : category === 'weekly_summary'
+            ? s.weeklySummaryEnabled
+            : s.crisisCheckInsEnabled;
+    const parse = (hhmm: string) => {
+      const [h, m] = hhmm.split(':').map(Number);
+      return (h || 0) * 60 + (m || 0);
+    };
+    const now = localHour * 60 + localMinute;
+    const start = parse(s.quietHoursStart);
+    const end = parse(s.quietHoursEnd);
+    const inQuiet =
+      s.quietHoursEnabled &&
+      (start < end ? now >= start && now < end : now >= start || now < end);
+    const dnd = s.respectSystemDnd && systemDndActive;
+
+    const title = isCrisis
+      ? 'Gentle Check-In'
+      : category === 'morning_reminder'
+        ? 'Morning Readiness'
+        : category === 'pattern_insight'
+          ? 'Emotional Pattern Insight'
+          : 'Weekly Reflection';
+    const body = isCrisis
+      ? 'Checking in gently — are you okay right now? Support is one tap away.'
+      : category === 'morning_reminder'
+        ? 'Good morning. Ready for your check-in?'
+        : category === 'pattern_insight'
+          ? 'Your recent emotional rhythm has a helpful update to review.'
+          : 'Your weekly emotional summary is ready.';
+    const deepLink = isCrisis
+      ? 'moodvoice://crisis'
+      : category === 'morning_reminder'
+        ? 'moodvoice://check-in'
+        : 'moodvoice://history';
+
+    if (!enabled) {
+      return {
+        category,
+        allowed: false,
+        bypassesDnd: false,
+        title,
+        body,
+        deepLink,
+        reason: 'This notification category is currently turned off.',
+      };
+    }
+    if (isCrisis && s.crisisDndOverride) {
+      return {
+        category,
+        allowed: true,
+        bypassesDnd: inQuiet || dnd,
+        title,
+        body,
+        deepLink,
+        reason:
+          inQuiet || dnd
+            ? 'Delivered immediately via Crisis Notification Override (bypasses Quiet Hours / DND).'
+            : 'Crisis safety check delivered immediately.',
+      };
+    }
+    if (dnd || inQuiet) {
+      return {
+        category,
+        allowed: false,
+        bypassesDnd: false,
+        title,
+        body,
+        deepLink,
+        reason: dnd
+          ? 'Held while system Do Not Disturb is active.'
+          : `Held during Quiet Hours (${s.quietHoursStart}–${s.quietHoursEnd}).`,
+      };
+    }
+    return {
+      category,
+      allowed: true,
+      bypassesDnd: false,
+      title,
+      body,
+      deepLink,
+      reason: 'Eligible for immediate quiet delivery.',
+    };
+  }
+  return invoke<NotificationEvaluation>('evaluate_notification_policy', {
+    category,
+    localHour,
+    localMinute,
+    systemDndActive,
+  });
+}
+
+export async function getWidgetSnapshot(): Promise<WidgetSnapshot> {
+  if (!isTauriRuntime()) {
+    const latest = previewStore.checkIns[0] ?? null;
+    const today = new Date().toISOString().slice(0, 10);
+    const hasToday = latest ? latest.timestamp.slice(0, 10) === today : false;
+    const avg = previewStore.boot.baseline?.baselineAverage ?? null;
+    const delta = previewStore.boot.baseline?.delta ?? null;
+    const baselineStatus =
+      delta === null ? 'building' : delta >= 0.5 ? 'above' : delta <= -0.5 ? 'below' : 'at';
+    return {
+      hasCheckInToday: hasToday,
+      readinessScore: latest?.readinessScore ?? null,
+      baselineStatus,
+      baselineAverage: avg,
+      lastCheckInIso: latest?.timestamp ?? null,
+      deepLinkDashboard: 'moodvoice://dashboard',
+      deepLinkCheckIn: 'moodvoice://check-in',
+      updatedAt: new Date().toISOString(),
+    };
+  }
+  return invoke<WidgetSnapshot>('get_widget_snapshot');
+}
+
+export async function registerPushToken(
+  platform: 'ios' | 'android' | 'desktop',
+  token: string,
+  criticalAlertsGranted: boolean,
+): Promise<boolean> {
+  if (!isTauriRuntime()) return true;
+  return invoke<boolean>('register_push_token', {
+    platform,
+    token,
+    criticalAlertsGranted,
+  });
 }
 
 export async function runPocPipeline(): Promise<PocStatusReport> {

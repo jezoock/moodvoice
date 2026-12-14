@@ -12,6 +12,7 @@ export type AppRoute =
   | '/onboarding/first-check-in'
   | '/check-in'
   | '/history'
+  | '/notifications'
   | '/settings'
   | '/crisis';
 

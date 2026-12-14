@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use mv_shared::{
-    AppError, CheckInRecord, Emotion, EmotionalIntensity, ProcessingPreference, SyncConsentEvent,
-    SyncPreferenceUpdate, ToneLevel,
+    AppError, CheckInRecord, Emotion, EmotionalIntensity, ProcessingPreference,
+    PushTokenRegistration, SyncConsentEvent, SyncPreferenceUpdate, ToneLevel,
 };
 use sqlx::{PgPool, Row};
 use tokio::sync::RwLock;
@@ -87,6 +87,13 @@ pub trait ApiRepository: Send + Sync {
 
     /// Permanently deletes the cloud user and cascades all associated records (Story 5.3).
     async fn delete_user(&self, user_id: Uuid) -> Result<bool, AppError>;
+
+    /// Registers/updates an APNs/FCM push token for a device (Stories 6.2 & 6.6 / NFR37).
+    async fn save_push_token(
+        &self,
+        user_id: Uuid,
+        registration: &PushTokenRegistration,
+    ) -> Result<(), AppError>;
 }
 
 // ---------------------------------------------------------------------------
@@ -473,13 +480,38 @@ impl ApiRepository for PgRepository {
     }
 
     async fn delete_user(&self, user_id: Uuid) -> Result<bool, AppError> {
-        // ON DELETE CASCADE cleans refresh_tokens, consent_audit_log, cloud_check_ins, user_preferences
+        // ON DELETE CASCADE cleans refresh_tokens, consent_audit_log, cloud_check_ins, user_preferences, device_push_tokens
         let result = sqlx::query("DELETE FROM cloud_users WHERE id = $1")
             .bind(user_id)
             .execute(&self.pool)
             .await
             .map_err(|e| AppError::Storage(format!("Failed to delete cloud user: {e}")))?;
         Ok(result.rows_affected() > 0)
+    }
+
+    async fn save_push_token(
+        &self,
+        user_id: Uuid,
+        registration: &PushTokenRegistration,
+    ) -> Result<(), AppError> {
+        sqlx::query(
+            "INSERT INTO device_push_tokens (user_id, device_id, platform, token, critical_alerts_granted, updated_at)
+             VALUES ($1, $2, $3, $4, $5, NOW())
+             ON CONFLICT (user_id, device_id) DO UPDATE SET
+                platform = EXCLUDED.platform,
+                token = EXCLUDED.token,
+                critical_alerts_granted = EXCLUDED.critical_alerts_granted,
+                updated_at = NOW()",
+        )
+        .bind(user_id)
+        .bind(&registration.device_id)
+        .bind(&registration.platform)
+        .bind(&registration.token)
+        .bind(registration.critical_alerts_granted)
+        .execute(&self.pool)
+        .await
+        .map_err(|e| AppError::Storage(format!("Failed to store push token: {e}")))?;
+        Ok(())
     }
 }
 
@@ -495,6 +527,7 @@ struct MemoryData {
     consents: HashMap<Uuid, Vec<SyncConsentEvent>>,
     check_ins: HashMap<Uuid, HashMap<Uuid, (CheckInRecord, DateTime<Utc>)>>,
     preferences: HashMap<Uuid, SyncPreferenceUpdate>,
+    push_tokens: HashMap<(Uuid, String), PushTokenRegistration>,
 }
 
 #[derive(Default)]
@@ -693,6 +726,20 @@ impl ApiRepository for InMemoryRepository {
         data.consents.remove(&user_id);
         data.check_ins.remove(&user_id);
         data.preferences.remove(&user_id);
+        data.push_tokens.retain(|(uid, _), _| *uid != user_id);
         Ok(true)
+    }
+
+    async fn save_push_token(
+        &self,
+        user_id: Uuid,
+        registration: &PushTokenRegistration,
+    ) -> Result<(), AppError> {
+        let mut data = self.data.write().await;
+        data.push_tokens.insert(
+            (user_id, registration.device_id.clone()),
+            registration.clone(),
+        );
+        Ok(())
     }
 }

@@ -7,6 +7,7 @@ pub mod emotion;
 pub mod hotlines;
 pub mod keystore;
 pub mod mfcc;
+pub mod notifications;
 pub mod patterns;
 pub mod sync;
 
@@ -32,6 +33,10 @@ pub use emotion::{
 pub use hotlines::crisis_hotlines;
 pub use keystore::{KeyProvider, MemoryKeyProvider, OsKeyProvider, VaultKeys};
 pub use mfcc::{MfccConfig, MfccExtractor};
+pub use notifications::{
+    build_widget_snapshot, evaluate_notification, is_within_quiet_hours,
+    write_widget_snapshot_file,
+};
 pub use patterns::analyze_pattern_intelligence;
 pub use sync::CloudSyncClient;
 

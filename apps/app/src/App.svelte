@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { listen } from '@tauri-apps/api/event';
   import { onMount } from 'svelte';
   import AuthSetupScreen from './features/auth/AuthSetupScreen.svelte';
   import AuthUnlockScreen from './features/auth/AuthUnlockScreen.svelte';
@@ -9,9 +10,11 @@
   import DisclaimersScreen from './features/disclaimers/DisclaimersScreen.svelte';
   import HistoryScreen from './features/history/HistoryScreen.svelte';
   import HomeScreen from './features/home/HomeScreen.svelte';
+  import NotificationsScreen from './features/notifications/NotificationsScreen.svelte';
   import OnboardingScreen from './features/onboarding/OnboardingScreen.svelte';
   import SettingsScreen from './features/settings/SettingsScreen.svelte';
   import TrustedCircleSetupScreen from './features/trusted-circle/TrustedCircleSetupScreen.svelte';
+  import type { AppRoute } from './lib/router/guards';
   import { appStore } from './lib/stores/app.svelte';
   import { isTauriRuntime, type ToneLevel } from './lib/tauri/client';
 
@@ -23,8 +26,24 @@
       appStore.effectiveRoute === '/crisis' ? 'clinical' : appStore.activeTone;
   });
 
+  function resolveDeepLink(raw: string): AppRoute | null {
+    const cleaned = raw.replace(/^moodvoice:\/\//, '/').replace(/^#\/?/, '/');
+    if (cleaned.startsWith('/check-in')) return '/check-in';
+    if (cleaned.startsWith('/crisis')) return '/crisis';
+    if (cleaned.startsWith('/history')) return '/history';
+    if (cleaned.startsWith('/notifications')) return '/notifications';
+    if (cleaned.startsWith('/settings')) return '/settings';
+    if (cleaned === '/dashboard' || cleaned === '/') return '/';
+    return null;
+  }
+
   onMount(() => {
-    appStore.init();
+    appStore.init().then(() => {
+      if (window.location.hash) {
+        const target = resolveDeepLink(window.location.hash);
+        if (target) appStore.navigate(target);
+      }
+    });
 
     const onOnline = () => {
       appStore.handleNetworkChange(true);
@@ -32,11 +51,32 @@
     const onOffline = () => {
       appStore.handleNetworkChange(false);
     };
+    const onHashChange = () => {
+      const target = resolveDeepLink(window.location.hash);
+      if (target) appStore.navigate(target);
+    };
+
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('hashchange', onHashChange);
+
+    let unlistenTray: (() => void) | null = null;
+    if (isTauriRuntime()) {
+      listen<string>('moodvoice://navigate', event => {
+        const target = resolveDeepLink(event.payload);
+        if (target) appStore.navigate(target);
+      })
+        .then(fn => {
+          unlistenTray = fn;
+        })
+        .catch(() => {});
+    }
+
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('hashchange', onHashChange);
+      unlistenTray?.();
     };
   });
 
@@ -199,6 +239,14 @@
         <button
           type="button"
           class="mv-nav__item mv-touch-target"
+          class:mv-nav__item--active={appStore.effectiveRoute === '/notifications'}
+          onclick={() => appStore.navigate('/notifications')}
+        >
+          Alerts
+        </button>
+        <button
+          type="button"
+          class="mv-nav__item mv-touch-target"
           class:mv-nav__item--active={appStore.effectiveRoute === '/settings'}
           onclick={() => appStore.navigate('/settings')}
         >
@@ -244,6 +292,8 @@
         <VoiceCheckInScreen />
       {:else if appStore.effectiveRoute === '/history'}
         <HistoryScreen />
+      {:else if appStore.effectiveRoute === '/notifications'}
+        <NotificationsScreen />
       {:else if appStore.effectiveRoute === '/settings'}
         <SettingsScreen />
       {:else}

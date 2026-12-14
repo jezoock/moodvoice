@@ -101,15 +101,15 @@ development_status:
   epic-5-retrospective: optional
 
   # Epic 6: Engagement Customization & Widgets
-  epic-6: backlog
-  6-1-notification-settings-dashboard: backlog
-  6-2-morning-readiness-reminder: backlog
-  6-3-pattern-insight-notifications: backlog
-  6-4-weekly-summary-notifications: backlog
-  6-5-quiet-hours-dnd-respect: backlog
-  6-6-crisis-notification-override: backlog
-  6-7-ios-home-screen-widget: backlog
-  6-8-android-home-screen-widget: backlog
+  epic-6: done
+  6-1-notification-settings-dashboard: done
+  6-2-morning-readiness-reminder: done
+  6-3-pattern-insight-notifications: done
+  6-4-weekly-summary-notifications: done
+  6-5-quiet-hours-dnd-respect: done
+  6-6-crisis-notification-override: done
+  6-7-ios-home-screen-widget: done
+  6-8-android-home-screen-widget: done
   epic-6-retrospective: optional
 
   # Epic 7: Offline Resilience

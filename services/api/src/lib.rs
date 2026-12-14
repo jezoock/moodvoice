@@ -17,9 +17,9 @@ use mv_core::emotion::{EmotionDetector, TractEmotionDetector, extract_secondary_
 use mv_core::mfcc::{MfccConfig, MfccExtractor};
 use mv_shared::{
     AppError, AuthTokensResponse, CloudAnalyzeRequest, CloudEmotionResult, CrisisAuditEntry,
-    CrisisHotline, EmotionalIntensity, LoginRequest, ProcessingPreference, RefreshTokenRequest,
-    RegisterRequest, SyncPushRequest, SyncResponse, TrustedCircleAlertRequest,
-    TrustedCircleAlertResult,
+    CrisisHotline, EmotionalIntensity, LoginRequest, ProcessingPreference, PushTokenRegistration,
+    RefreshTokenRequest, RegisterRequest, SyncPushRequest, SyncResponse,
+    TrustedCircleAlertRequest, TrustedCircleAlertResult,
 };
 use serde::{Deserialize, Serialize};
 use tower_http::cors::CorsLayer;
@@ -172,6 +172,7 @@ pub fn build_router(state: ApiState) -> Router {
         .route("/v1/auth/logout", post(logout))
         .route("/v1/sync", post(sync_data))
         .route("/v1/hotlines", get(get_hotlines))
+        .route("/v1/devices/push-token", post(register_push_token))
         .route("/v1/crisis/notify", post(notify_trusted_circle))
         .route("/v1/account", delete(delete_account))
         .route("/v1/check-ins/analyze", post(analyze_voice))
@@ -373,6 +374,25 @@ async fn sync_data(
 /// Crisis hotlines endpoint for refreshing local offline cache when online (Story 7.7).
 async fn get_hotlines(Query(query): Query<HotlinesQuery>) -> Json<Vec<CrisisHotline>> {
     Json(mv_core::crisis_hotlines(query.country.as_deref()))
+}
+
+/// Registers an APNs / FCM / desktop push token for scheduled reminders & critical alerts (NFR37).
+async fn register_push_token(
+    State(state): State<ApiState>,
+    AuthUser(claims): AuthUser,
+    Json(payload): Json<PushTokenRegistration>,
+) -> Result<StatusCode, (StatusCode, Json<AppError>)> {
+    if payload.token.trim().is_empty() || payload.device_id.trim().is_empty() {
+        return Err(map_error(AppError::Validation(
+            "deviceId and push token are required".to_string(),
+        )));
+    }
+    state
+        .repo
+        .save_push_token(claims.sub, &payload)
+        .await
+        .map_err(map_error)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Redundant Trusted Circle crisis notification dispatcher (Story 4.6).
@@ -916,6 +936,20 @@ mod tests {
             .register(&store, "erase@moodvoice.app", "super-secret-pass", "Pixel 9")
             .await
             .expect("register");
+
+        let push_ok = client
+            .register_push_token(
+                &store,
+                &PushTokenRegistration {
+                    platform: "android".to_string(),
+                    device_id: "pixel-9-id".to_string(),
+                    token: "fcm-demo-token-xyz".to_string(),
+                    critical_alerts_granted: true,
+                },
+            )
+            .await
+            .expect("register push token");
+        assert!(push_ok);
 
         let contact = mv_shared::TrustedContact {
             id: Uuid::new_v4(),

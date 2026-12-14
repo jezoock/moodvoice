@@ -319,6 +319,27 @@ impl CloudSyncClient {
         })
     }
 
+    /// Registers an APNs / FCM / desktop push token with `services/api` for scheduled reminders & critical alerts (NFR37).
+    pub async fn register_push_token(
+        &self,
+        store: &EncryptedStore,
+        registration: &mv_shared::PushTokenRegistration,
+    ) -> Result<bool, AppError> {
+        let Some(session) = store.load_cloud_session()? else {
+            return Ok(false);
+        };
+        let url = format!("{}/v1/devices/push-token", self.base_url);
+        let resp = self
+            .http
+            .post(&url)
+            .bearer_auth(&session.access_token)
+            .json(registration)
+            .send()
+            .await
+            .map_err(|e| AppError::Network(format!("Push token registration failed: {e}")))?;
+        Ok(resp.status().is_success())
+    }
+
     async fn refresh_session(&self, refresh_token: &str) -> Result<AuthTokensResponse, AppError> {
         let url = format!("{}/v1/auth/refresh", self.base_url);
         let resp = self

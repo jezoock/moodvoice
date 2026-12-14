@@ -6,9 +6,9 @@ use chrono::{DateTime, Duration, Utc};
 use mv_shared::{
     AppBootstrapState, AppError, AuthMethod, AuthTokensResponse, CachedPatternSummary,
     CheckInRecord, ConsentRecord, CrisisAuditEntry, CrisisHotline, CrisisSeverity,
-    DataExportBundle, DataOwnershipSummary, Emotion, EmotionalIntensity, PinVerifyResult,
-    ProcessingPreference, SyncConsentEvent, SyncPreferenceUpdate, ToneLevel, TonePreference,
-    TrustedContact,
+    DataExportBundle, DataOwnershipSummary, Emotion, EmotionalIntensity, NotificationCategory,
+    NotificationSettings, PinVerifyResult, ProcessingPreference, SyncConsentEvent,
+    SyncPreferenceUpdate, ToneLevel, TonePreference, TrustedContact,
 };
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
@@ -208,6 +208,13 @@ impl EncryptedStore {
                 severity TEXT NOT NULL,
                 details TEXT NOT NULL,
                 timestamp TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS notification_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                category TEXT NOT NULL,
+                is_crisis INTEGER NOT NULL DEFAULT 0,
+                sent_at TEXT NOT NULL
             );",
         )
         .map_err(|e| AppError::Storage(format!("Migration failed: {e}")))?;
@@ -1409,6 +1416,68 @@ impl EncryptedStore {
         }
     }
 
+    // --- Phase 5: Epic 6 Notification Settings & Quiet Hours Daily Cap (Stories 6.1–6.6) ---
+
+    pub fn get_notification_settings(&self) -> Result<NotificationSettings, AppError> {
+        let Some(raw) = self.get_flag("notification_settings")? else {
+            return Ok(NotificationSettings::default());
+        };
+        serde_json::from_str(&raw).map_err(|e| {
+            AppError::Storage(format!("Failed to decode notification settings: {e}"))
+        })
+    }
+
+    pub fn save_notification_settings(
+        &self,
+        settings: &NotificationSettings,
+    ) -> Result<NotificationSettings, AppError> {
+        let mut updated = settings.clone();
+        updated.updated_at = Utc::now();
+        let json = serde_json::to_string(&updated).map_err(|e| {
+            AppError::Storage(format!("Failed to serialize notification settings: {e}"))
+        })?;
+        self.set_flag("notification_settings", &json)?;
+        self.set_flag("preferences_updated_at", &updated.updated_at.to_rfc3339())?;
+        Ok(updated)
+    }
+
+    pub fn record_notification_sent(
+        &self,
+        category: NotificationCategory,
+    ) -> Result<(), AppError> {
+        let now = Utc::now();
+        let stale_cutoff = (now - Duration::hours(24)).to_rfc3339();
+        let conn = self.conn()?;
+        // Story 6.5: discard stale notification entries > 24h old
+        let _ = conn.execute(
+            "DELETE FROM notification_history WHERE sent_at < ?1",
+            params![stale_cutoff],
+        );
+        conn.execute(
+            "INSERT INTO notification_history (category, is_crisis, sent_at) VALUES (?1, ?2, ?3)",
+            params![
+                category.as_str(),
+                i32::from(category.is_crisis()),
+                now.to_rfc3339()
+            ],
+        )
+        .map_err(|e| AppError::Storage(format!("Failed to record notification: {e}")))?;
+        Ok(())
+    }
+
+    pub fn non_crisis_notifications_sent_today(&self) -> Result<u32, AppError> {
+        let cutoff = (Utc::now() - Duration::hours(24)).to_rfc3339();
+        let conn = self.conn()?;
+        let count: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM notification_history WHERE is_crisis = 0 AND sent_at >= ?1",
+                params![cutoff],
+                |r| r.get(0),
+            )
+            .map_err(|e| AppError::Storage(format!("Failed to count notifications: {e}")))?;
+        Ok(count.max(0) as u32)
+    }
+
     /// Story 5.3: Permanently wipes all user data from the encrypted SQLCipher vault
     /// while preserving offline crisis hotlines cache for immediate safety (Story 7.7).
     pub fn delete_all_local_data(&self) -> Result<(), AppError> {
@@ -1418,6 +1487,7 @@ impl EncryptedStore {
              DELETE FROM consent_records;
              DELETE FROM trusted_circle_blobs;
              DELETE FROM crisis_audit_logs;
+             DELETE FROM notification_history;
              DELETE FROM sync_queue;
              DELETE FROM cloud_sessions;
              DELETE FROM app_flags;

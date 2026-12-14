@@ -591,6 +591,106 @@ pub struct DeleteAccountResult {
     pub message: String,
 }
 
+// --- Phase 5: Epic 6 (Engagement Customization, Notifications & Widgets) ---
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum NotificationCategory {
+    MorningReminder,
+    PatternInsight,
+    WeeklySummary,
+    CrisisCheckIn,
+}
+
+impl NotificationCategory {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            NotificationCategory::MorningReminder => "morning_reminder",
+            NotificationCategory::PatternInsight => "pattern_insight",
+            NotificationCategory::WeeklySummary => "weekly_summary",
+            NotificationCategory::CrisisCheckIn => "crisis_check_in",
+        }
+    }
+
+    pub fn is_crisis(self) -> bool {
+        matches!(self, NotificationCategory::CrisisCheckIn)
+    }
+}
+
+/// Quiet Coach notification preferences (Stories 6.1–6.6).
+/// Minimal defaults: non-crisis reminders OFF by default; crisis safety ON by default.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NotificationSettings {
+    pub morning_reminder_enabled: bool,
+    pub morning_reminder_time: String,
+    pub pattern_insights_enabled: bool,
+    pub weekly_summary_enabled: bool,
+    pub weekly_summary_day: String,
+    pub crisis_check_ins_enabled: bool,
+    pub quiet_hours_enabled: bool,
+    pub quiet_hours_start: String,
+    pub quiet_hours_end: String,
+    pub respect_system_dnd: bool,
+    pub crisis_dnd_override: bool,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl Default for NotificationSettings {
+    fn default() -> Self {
+        Self {
+            morning_reminder_enabled: false,
+            morning_reminder_time: "07:00".to_string(),
+            pattern_insights_enabled: false,
+            weekly_summary_enabled: false,
+            weekly_summary_day: "sunday".to_string(),
+            crisis_check_ins_enabled: true,
+            quiet_hours_enabled: true,
+            quiet_hours_start: "22:00".to_string(),
+            quiet_hours_end: "07:00".to_string(),
+            respect_system_dnd: true,
+            crisis_dnd_override: true,
+            updated_at: Utc::now(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NotificationEvaluation {
+    pub category: NotificationCategory,
+    pub allowed: bool,
+    pub bypasses_dnd: bool,
+    pub title: String,
+    pub body: String,
+    pub deep_link: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PushTokenRegistration {
+    pub platform: String,
+    pub device_id: String,
+    pub token: String,
+    pub critical_alerts_granted: bool,
+}
+
+/// Privacy-safe Home Screen Widget payload for iOS WidgetKit & Android Jetpack Glance
+/// (Stories 6.7 & 6.8). Strictly omits emotion labels, coach text, and personal notes!
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WidgetSnapshot {
+    pub has_check_in_today: bool,
+    pub readiness_score: Option<u8>,
+    pub baseline_status: String,
+    pub baseline_average: Option<f64>,
+    pub last_check_in_iso: Option<String>,
+    pub deep_link_dashboard: String,
+    pub deep_link_check_in: String,
+    pub updated_at: DateTime<Utc>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PocStatusReport {

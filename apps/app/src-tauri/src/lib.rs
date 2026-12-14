@@ -11,11 +11,14 @@ use mv_core::{
 use mv_shared::{
     AppBootstrapState, AppError, CachedPatternSummary, CheckInRecord, CheckInSubmissionResult,
     ConsentRecord, CrisisAssessment, CrisisAuditEntry, CrisisHotline, CrisisSeverity,
-    DataExportBundle, DataOwnershipSummary, DeleteAccountResult, Emotion, PatternIntelligenceReport,
-    PinVerifyResult, PocStatusReport, ProcessingPreference, ProfessionalResource, RecordingStatus,
-    SyncStatus, TonePreference, TrustedCircleAlertRequest, TrustedCircleAlertResult,
-    TrustedContact,
+    DataExportBundle, DataOwnershipSummary, DeleteAccountResult, Emotion, NotificationCategory,
+    NotificationEvaluation, NotificationSettings, PatternIntelligenceReport, PinVerifyResult,
+    PocStatusReport, ProcessingPreference, ProfessionalResource, PushTokenRegistration,
+    RecordingStatus, SyncStatus, TonePreference, TrustedCircleAlertRequest,
+    TrustedCircleAlertResult, TrustedContact, WidgetSnapshot,
 };
+#[cfg(desktop)]
+use tauri::Emitter;
 use tauri::{AppHandle, Manager, State};
 
 const DEFAULT_API_URL: &str = "http://localhost:8085";
@@ -334,6 +337,7 @@ async fn stop_and_analyze_native_recording(
     match process_audio_with_preference(&store, &audio, cloud.as_ref(), false).await {
         Ok(result) => {
             drop(audio); // Immediately zeroize RAM buffer on success (NFR10)
+            let _ = publish_widget_snapshot(&app, &store);
             Ok(result)
         }
         Err(err) => {
@@ -360,6 +364,7 @@ async fn analyze_pcm_check_in(
     match process_audio_with_preference(&store, &audio, cloud.as_ref(), false).await {
         Ok(result) => {
             drop(audio);
+            let _ = publish_widget_snapshot(&app, &store);
             Ok(result)
         }
         Err(err) => {
@@ -383,6 +388,7 @@ async fn retry_pending_check_in(
     match process_audio_with_preference(&store, &audio, cloud.as_ref(), use_edge_fallback).await {
         Ok(result) => {
             drop(audio); // Immediately zeroize RAM buffer
+            let _ = publish_widget_snapshot(&app, &store);
             Ok(result)
         }
         Err(err) => {
@@ -409,6 +415,7 @@ async fn perform_check_in(
     match process_audio_with_preference(&store, &audio, cloud.as_ref(), false).await {
         Ok(result) => {
             drop(audio);
+            let _ = publish_widget_snapshot(&app, &store);
             Ok(result)
         }
         Err(err) => {
@@ -682,8 +689,97 @@ async fn delete_all_data(
     let (store, _) = open_store(&app, &state)?;
     let client = resolve_sync_client(&store, None)?;
     let result = client.delete_all_data(&store).await?;
+    let _ = publish_widget_snapshot(&app, &store);
     set_session_authenticated(&state, false)?;
     Ok(result)
+}
+
+// --- Phase 5 Commands: Epic 6 (Notifications, Quiet Hours/DND & Home Screen Widgets) ---
+
+fn publish_widget_snapshot(
+    app: &AppHandle,
+    store: &EncryptedStore,
+) -> Result<WidgetSnapshot, AppError> {
+    let recent = store.recent_check_ins(7)?;
+    let snapshot = mv_core::build_widget_snapshot(&recent);
+    let widget_path = resolve_db_dir(app)?.join("widget_snapshot.json");
+    let _ = mv_core::write_widget_snapshot_file(&widget_path, &snapshot);
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn get_notification_settings(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+) -> Result<NotificationSettings, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    store.get_notification_settings()
+}
+
+#[tauri::command]
+fn save_notification_settings(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    settings: NotificationSettings,
+) -> Result<NotificationSettings, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    store.save_notification_settings(&settings)
+}
+
+#[tauri::command]
+fn evaluate_notification_policy(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    category: NotificationCategory,
+    local_hour: u8,
+    local_minute: u8,
+    system_dnd_active: bool,
+) -> Result<NotificationEvaluation, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    let settings = store.get_notification_settings()?;
+    let sent_today = store.non_crisis_notifications_sent_today()?;
+    Ok(mv_core::evaluate_notification(
+        &settings,
+        category,
+        local_hour,
+        local_minute,
+        system_dnd_active,
+        sent_today,
+        None,
+    ))
+}
+
+#[tauri::command]
+fn get_widget_snapshot(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+) -> Result<WidgetSnapshot, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    publish_widget_snapshot(&app, &store)
+}
+
+#[tauri::command]
+async fn register_push_token(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+    platform: String,
+    token: String,
+    critical_alerts_granted: bool,
+) -> Result<bool, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    let device_id = store.get_or_create_device_id()?;
+    let client = resolve_sync_client(&store, None)?;
+    client
+        .register_push_token(
+            &store,
+            &PushTokenRegistration {
+                platform,
+                device_id,
+                token,
+                critical_alerts_granted,
+            },
+        )
+        .await
 }
 
 #[tauri::command]
@@ -696,11 +792,59 @@ fn run_poc_pipeline(
     mv_core::run_poc_pipeline(&db_path, &keys.db_key)
 }
 
+#[cfg(desktop)]
+fn setup_desktop_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::TrayIconBuilder;
+
+    let check_in_item = MenuItem::with_id(app, "check-in", "Quick Voice Check-In", true, None::<&str>)?;
+    let home_item = MenuItem::with_id(app, "home", "Open Readiness Dashboard", true, None::<&str>)?;
+    let crisis_item = MenuItem::with_id(app, "crisis", "Immediate Support (Crisis)", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit MoodVoice", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&check_in_item, &home_item, &crisis_item, &quit_item])?;
+
+    let mut builder = TrayIconBuilder::with_id("moodvoice-tray")
+        .menu(&menu)
+        .tooltip("MoodVoice — Quiet Emotional Coach")
+        .on_menu_event(|app_handle, event| {
+            let route = match event.id.as_ref() {
+                "check-in" => Some("/check-in"),
+                "home" => Some("/"),
+                "crisis" => Some("/crisis"),
+                "quit" => {
+                    app_handle.exit(0);
+                    None
+                }
+                _ => None,
+            };
+            if let Some(path) = route {
+                if let Some(window) = app_handle.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+                let _ = app_handle.emit("moodvoice://navigate", path);
+            }
+        });
+
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+    let _ = builder.build(app)?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(AppSessionState::default())
         .plugin(tauri_plugin_opener::init())
+        .setup(|_app| {
+            #[cfg(desktop)]
+            if let Err(err) = setup_desktop_tray(_app) {
+                tracing::warn!("Desktop system tray unavailable in current environment: {err}");
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             bootstrap_app_state,
             setup_pin_auth,
@@ -745,6 +889,11 @@ pub fn run() {
             export_user_data,
             update_processing_preference,
             delete_all_data,
+            get_notification_settings,
+            save_notification_settings,
+            evaluate_notification_policy,
+            get_widget_snapshot,
+            register_push_token,
             run_poc_pipeline
         ])
         .run(tauri::generate_context!())
