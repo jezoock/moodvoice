@@ -1,0 +1,279 @@
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use std::collections::BTreeMap;
+use thiserror::Error;
+use uuid::Uuid;
+
+/// Supported primary and secondary emotional labels (parity with Story 2.2 / 2.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum Emotion {
+    Calm,
+    Content,
+    Focused,
+    Energized,
+    Mixed,
+    Tired,
+    Anxious,
+    Stressed,
+    Sad,
+    Overwhelmed,
+}
+
+impl Emotion {
+    pub const ALL: [Emotion; 10] = [
+        Emotion::Calm,
+        Emotion::Content,
+        Emotion::Focused,
+        Emotion::Energized,
+        Emotion::Mixed,
+        Emotion::Tired,
+        Emotion::Anxious,
+        Emotion::Stressed,
+        Emotion::Sad,
+        Emotion::Overwhelmed,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Emotion::Calm => "calm",
+            Emotion::Content => "content",
+            Emotion::Focused => "focused",
+            Emotion::Energized => "energized",
+            Emotion::Mixed => "mixed",
+            Emotion::Tired => "tired",
+            Emotion::Anxious => "anxious",
+            Emotion::Stressed => "stressed",
+            Emotion::Sad => "sad",
+            Emotion::Overwhelmed => "overwhelmed",
+        }
+    }
+
+    pub fn from_label(label: &str) -> Option<Self> {
+        match label {
+            "calm" => Some(Emotion::Calm),
+            "content" => Some(Emotion::Content),
+            "focused" => Some(Emotion::Focused),
+            "energized" => Some(Emotion::Energized),
+            "mixed" => Some(Emotion::Mixed),
+            "tired" => Some(Emotion::Tired),
+            "anxious" => Some(Emotion::Anxious),
+            "stressed" => Some(Emotion::Stressed),
+            "sad" => Some(Emotion::Sad),
+            "overwhelmed" => Some(Emotion::Overwhelmed),
+            _ => None,
+        }
+    }
+
+    /// Maps detected emotion to baseline Emotional Readiness Score (1-10).
+    pub fn readiness_score(self) -> u8 {
+        match self {
+            Emotion::Energized => 9,
+            Emotion::Content => 8,
+            Emotion::Calm | Emotion::Focused => 7,
+            Emotion::Mixed => 5,
+            Emotion::Tired | Emotion::Anxious => 4,
+            Emotion::Stressed => 3,
+            Emotion::Sad => 2,
+            Emotion::Overwhelmed => 1,
+        }
+    }
+}
+
+/// Adaptive communication & visual tone level (FR15, FR16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ToneLevel {
+    Standard,
+    Neutral,
+    Clinical,
+}
+
+impl ToneLevel {
+    pub fn from_readiness_score(score: u8) -> Self {
+        match score {
+            6..=10 => ToneLevel::Standard,
+            3..=5 => ToneLevel::Neutral,
+            _ => ToneLevel::Clinical,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ToneLevel::Standard => "standard",
+            ToneLevel::Neutral => "neutral",
+            ToneLevel::Clinical => "clinical",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum EmotionalIntensity {
+    Mild,
+    Moderate,
+    Strong,
+}
+
+impl EmotionalIntensity {
+    pub fn from_confidence(confidence: f64) -> Self {
+        if confidence > 0.75 {
+            Self::Strong
+        } else if confidence >= 0.5 {
+            Self::Moderate
+        } else {
+            Self::Mild
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Mild => "mild",
+            Self::Moderate => "moderate",
+            Self::Strong => "strong",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ProcessingPreference {
+    Edge,
+    Cloud,
+}
+
+impl ProcessingPreference {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Edge => "edge",
+            Self::Cloud => "cloud",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum AuthMethod {
+    Biometric,
+    Pin,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckInRecord {
+    pub id: i64,
+    pub readiness_score: u8,
+    pub emotion_detected: Emotion,
+    pub processing_type: ProcessingPreference,
+    pub duration_ms: u32,
+    pub timestamp: DateTime<Utc>,
+    pub coach_response: String,
+    pub secondary_emotions: Vec<Emotion>,
+    pub intensity: EmotionalIntensity,
+    pub confidence: f64,
+    pub confirmed_emotion: Option<Emotion>,
+    pub is_confirmed: bool,
+    pub was_corrected: bool,
+    pub user_notes: Option<String>,
+    pub tone_level: ToneLevel,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BaselineComparison {
+    pub current_score: u8,
+    pub baseline_average: Option<f64>,
+    pub delta: Option<f64>,
+    pub sample_count: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsentRecord {
+    pub id: i64,
+    pub processing_preference: ProcessingPreference,
+    pub granted_at: DateTime<Utc>,
+    pub version: u32,
+    pub sync_status: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TrustedContact {
+    pub id: Uuid,
+    pub name: String,
+    pub phone: String,
+    pub relationship: String,
+    pub notification_tier: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppBootstrapState {
+    pub has_profile: bool,
+    pub auth_method: Option<AuthMethod>,
+    pub is_authenticated: bool,
+    pub has_completed_onboarding: bool,
+    pub has_biometric_consent: bool,
+    pub processing_preference: Option<ProcessingPreference>,
+    pub has_research_consent_choice: bool,
+    pub has_trusted_circle_setup: bool,
+    pub has_acknowledged_disclaimers: bool,
+    pub has_completed_first_check_in: bool,
+    pub active_tone: ToneLevel,
+    pub latest_check_in: Option<CheckInRecord>,
+    pub baseline: Option<BaselineComparison>,
+}
+
+/// Request payload for cloud voice emotion analysis (audio processed in RAM only, NFR10).
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudAnalyzeRequest {
+    pub audio_base64: String,
+    pub duration_ms: u32,
+    pub sample_rate: u32,
+}
+
+/// Response payload from cloud SER endpoint (parity with CloudEmotionResult).
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudEmotionResult {
+    pub primary_emotion: Emotion,
+    pub confidence: f64,
+    pub all_emotions: BTreeMap<String, f64>,
+    pub processing_time_ms: u32,
+    pub secondary_emotions: Vec<Emotion>,
+    pub intensity: EmotionalIntensity,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PocStatusReport {
+    pub sqlcipher_verified: bool,
+    pub mfcc_frames: u32,
+    pub mfcc_coefficients: u32,
+    pub ml_inference_ms: u32,
+    pub ml_engine: String,
+    pub detected_emotion: Emotion,
+    pub readiness_score: u8,
+    pub tone_level: ToneLevel,
+    pub coach_response: String,
+}
+
+#[derive(Debug, Error, Serialize, Deserialize, Type)]
+#[serde(tag = "code", content = "message", rename_all = "snake_case")]
+pub enum AppError {
+    #[error("Voice consent must be granted before check-in")]
+    ConsentRequired(String),
+    #[error("Invalid input: {0}")]
+    Validation(String),
+    #[error("Authentication failed: {0}")]
+    Auth(String),
+    #[error("Storage error: {0}")]
+    Storage(String),
+    #[error("Audio processing error: {0}")]
+    Audio(String),
+    #[error("ML inference error: {0}")]
+    Inference(String),
+}

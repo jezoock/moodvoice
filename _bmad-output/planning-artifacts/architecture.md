@@ -1209,3 +1209,30 @@ dart bin/main.dart --apply-migrations
 10. Fly.io deployment + CI/CD
 11. Monitoring (Sentry + Grafana)
 
+---
+
+## Architecture Decision Records (ADRs)
+
+### ADR-001: Cross-Device Pivot to Tauri 2 + Svelte 5 + `dot-stash` / StencilJS + Rust (`Axum`)
+
+- **Date:** 2026-12-14
+- **Status:** Accepted (supersedes Starter Template Flutter + Serverpod; legacy codebase archived on branch `archive/flutter-serverpod`)
+
+#### Context
+MoodVoice expanded from a mobile-only target (iOS/Android) to a true **cross-device** product spanning **iOS, Android, macOS, Windows, and Linux**. The Flutter + Serverpod prototype had reached ~27% of planned stories (Epics 1–2 in review/done), with the Serverpod backend still minimal (~730 LOC, simulated ML) and on-device ML / SQLCipher encryption not yet wired.
+
+#### Decision
+Adopt a unified **pnpm + Cargo monorepo** built on:
+1. **App Shell & Cross-Device Runtime:** **Tauri 2** (iOS 16.4+, Android WebView 107+, macOS 13.3+, Windows WebView2, Linux WebKitGTK 2.42+) with **Svelte 5** (Vite static SPA) handling routing, compliance guards, responsive mobile/desktop layouts, and stores.
+2. **Design System:** **[`dot-stash`](https://github.com/jezoock/dot-stash) `v0.3.0`** (Light-DOM Stencil Web Components `ds-*` + configurable SCSS token engine `pkg:dot-stash/scss/engine`) paired with **`@moodvoice/theme`** (Dark-First Muted Teal `#5B9A8B`, Light Neuromorphic `#E8E4E1` / `#7D9D8C`, and scoped `[data-tone="standard"|"neutral"|"clinical"]` re-declarations via `@include ds-tokens(colorset)`) and **`@moodvoice/ui`** (domain-specific Stencil `^4.45.2` Light-DOM components `mv-*` sharing `@stencil/core` runtime via `externalRuntime: true`).
+3. **Portable Native Core (`crates/mv-core` & `crates/mv-shared`):** Single Rust codebase compiled AOT for all targets:
+   - AES-256 SQLCipher encrypted storage (`rusqlite` with `bundled-sqlcipher`)
+   - Argon2id PIN hashing & separate-key AES-256-GCM encryption for Trusted Circle (NFR13)
+   - Pure-Rust MFCC DSP (`rustfft`) and cross-platform tensor ML inference (`tract-core` / ONNX)
+4. **Cloud Backend (`services/api`):** **Rust (`Axum`)** + PostgreSQL + Redis, sharing `crates/mv-shared` domain DTOs and `crates/mv-core` DSP/SER primitives with the client.
+
+#### Consequences
+- **Positive:** Identical privacy/crypto/ML behavior across desktop and mobile; zero Shadow DOM friction on accessible forms; real SQLCipher encryption from Day 1; shared Rust domain types across client and server; reusable Web Components for future Web/B2B portals.
+- **Trade-offs:** Minimum iOS version moves from iOS 14 to **iOS 16.4+** (recommended 17.4+) due to `dot-stash` WebView features; mobile audio streaming, contact picking, remote push (FCM/APNs), and home screen widgets (WidgetKit/Glance) require thin native Swift/Kotlin plugins or extensions.
+
+

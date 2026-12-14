@@ -1,0 +1,50 @@
+mv-voice-waveform {
+  display: block;
+  width: 100%;
+}
+
+.mv-voice-waveform__bars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 64px;
+  padding: 0 8px;
+}
+
+.mv-voice-waveform__bar {
+  display: block;
+  width: 4px;
+  min-height: 8px;
+  height: var(--mv-bar-level, 14%);
+  border-radius: 999px;
+  background-color: var(--mv-wave-bar-muted, #333333);
+  transition: height 110ms ease, background-color var(--mv-motion-duration, 250ms) ease;
+}
+
+.mv-voice-waveform--active .mv-voice-waveform__bar {
+  background-color: var(--mv-wave-bar, #5b9a8b);
+}
+
+.mv-voice-waveform--processing .mv-voice-waveform__bar {
+  background-color: var(--mv-wave-bar, #5b9a8b);
+  opacity: 0.75;
+  animation: mv-wave-breathe 1.6s ease-in-out infinite;
+  animation-delay: calc(var(--mv-bar-index, 0) * 45ms);
+}
+
+@keyframes mv-wave-breathe {
+  0%,
+  100% {
+    transform: scaleY(0.55);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-voice-waveform--processing .mv-voice-waveform__bar {
+    animation: none;
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "@moodvoice/theme",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./css": "./dist/moodvoice.css",
+    "./scss/*": "./scss/*"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/theme.test.mjs",
+    "typecheck": "node -e \"console.log('moodvoice-theme: CSS only')\""
+  },
+  "dependencies": {
+    "dot-stash": "https://github.com/jezoock/dot-stash/releases/download/v0.3.0/dot-stash-0.3.0.tgz"
+  },
+  "devDependencies": {
+    "sass": "^1.107.1"
+  }
+}

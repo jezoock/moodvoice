@@ -1,0 +1,9 @@
+// MoodVoice master theme stylesheet.
+// 1. Configure dot-stash engine tokens first.
+// 2. Load dot-stash default component skins (which emit :root tokens & icons).
+// 3. Layer MoodVoice dark/light surfaces, adaptive tones, and mv-* component skins.
+
+@use './tokens';
+@use 'pkg:dot-stash/scss/themes/default';
+@use './tones';
+@use './mv-components';

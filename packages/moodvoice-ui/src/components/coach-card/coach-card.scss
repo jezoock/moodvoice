@@ -1,0 +1,60 @@
+mv-coach-card {
+  display: block;
+  width: 100%;
+}
+
+.mv-coach-card__body {
+  background: var(--mv-coach-bg, #252525);
+  border: 1px solid var(--mv-coach-border, #333333);
+  border-left: 4px solid var(--mv-coach-accent, #5b9a8b);
+  border-radius: 14px;
+  padding: 1.25rem;
+  box-shadow: var(--mv-coach-shadow, none);
+}
+
+.mv-coach-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.mv-coach-card__emotion {
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  color: var(--mv-coach-accent, #5b9a8b);
+}
+
+.mv-coach-card__meta {
+  font-size: 0.75rem;
+  color: var(--mv-text-tertiary, #7c7c7c);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mv-coach-card__message {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: var(--mv-text-primary, #f5f5f5);
+}
+
+.mv-coach-card__secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0.875rem 0 0;
+  padding: 0;
+}
+
+.mv-coach-card__chip {
+  font-size: 0.8125rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  border: 1px solid var(--mv-coach-border, #333333);
+  color: var(--mv-text-secondary, #a8a8a8);
+  text-transform: capitalize;
+}
