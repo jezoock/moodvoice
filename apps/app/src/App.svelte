@@ -1,251 +1,525 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import {
-    bootstrapAppState,
-    isTauriRuntime,
-    runPocPipeline,
-    type PocStatusReport,
-    type ToneLevel,
-  } from './lib/tauri/client';
-
-  let theme = $state<'dark' | 'light'>('dark');
-  let tone = $state<ToneLevel>('standard');
-  let running = $state(false);
-  let pocReport = $state<PocStatusReport | null>(null);
-  let errorMessage = $state<string | null>(null);
-  let score = $state<number | null>(7);
-  let baseline = $state<number | null>(6.4);
-  let emotion = $state<string>('calm');
-  let coachMessage = $state<string>(
-    "I'm hearing calm, steady energy today. That's a good foundation to build on.",
-  );
-
-  const sampleLevels = [
-    0.18, 0.32, 0.54, 0.72, 0.48, 0.63, 0.85, 0.58, 0.4, 0.67, 0.79, 0.44, 0.35, 0.61, 0.52, 0.28,
-  ];
+  import AuthSetupScreen from './features/auth/AuthSetupScreen.svelte';
+  import AuthUnlockScreen from './features/auth/AuthUnlockScreen.svelte';
+  import VoiceCheckInScreen from './features/check-in/VoiceCheckInScreen.svelte';
+  import BiometricConsentScreen from './features/consent/BiometricConsentScreen.svelte';
+  import ResearchConsentScreen from './features/consent/ResearchConsentScreen.svelte';
+  import CrisisScreen from './features/crisis/CrisisScreen.svelte';
+  import DisclaimersScreen from './features/disclaimers/DisclaimersScreen.svelte';
+  import HomeScreen from './features/home/HomeScreen.svelte';
+  import OnboardingScreen from './features/onboarding/OnboardingScreen.svelte';
+  import TrustedCircleSetupScreen from './features/trusted-circle/TrustedCircleSetupScreen.svelte';
+  import { appStore } from './lib/stores/app.svelte';
+  import { isTauriRuntime, type ToneLevel } from './lib/tauri/client';
 
   $effect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.dataset.tone = tone;
+    document.documentElement.dataset.theme = appStore.theme;
+    document.documentElement.dataset.tone =
+      appStore.effectiveRoute === '/crisis' ? 'clinical' : appStore.activeTone;
   });
 
-  onMount(async () => {
-    try {
-      const boot = await bootstrapAppState();
-      tone = boot.activeTone;
-      if (boot.latestCheckIn) {
-        score = boot.latestCheckIn.readinessScore;
-        emotion = boot.latestCheckIn.emotionDetected;
-        coachMessage = boot.latestCheckIn.coachResponse;
-      }
-      if (boot.baseline?.baselineAverage != null) {
-        baseline = boot.baseline.baselineAverage;
-      }
-    } catch (err) {
-      errorMessage = err instanceof Error ? err.message : String(err);
-    }
+  onMount(() => {
+    appStore.init();
   });
 
-  async function executePoc() {
-    running = true;
-    errorMessage = null;
-    try {
-      const report = await runPocPipeline();
-      pocReport = report;
-      score = report.readinessScore;
-      emotion = report.detectedEmotion;
-      tone = report.toneLevel;
-      coachMessage = report.coachResponse;
-    } catch (err) {
-      errorMessage = err instanceof Error ? err.message : String(err);
-    } finally {
-      running = false;
-    }
-  }
+  const isUnlockedDashboard = $derived(
+    Boolean(appStore.boot?.isAuthenticated && appStore.boot?.hasCompletedFirstCheckIn),
+  );
 </script>
 
-<div class="mv-shell">
-  <header class="mv-header">
-    <div class="mv-brand">
-      <h1 class="mv-brand__title">MoodVoice</h1>
-      <ds-badge type="info">{isTauriRuntime() ? 'Tauri 2 Native' : 'Web Preview'}</ds-badge>
+<div class="mv-app-frame">
+  <header class="mv-topbar">
+    <div class="mv-topbar__left">
+      <button type="button" class="mv-brand-btn" onclick={() => appStore.navigate('/')}>
+        MoodVoice
+      </button>
+      <ds-badge type="info">{isTauriRuntime() ? 'Tauri 2' : 'Web Preview'}</ds-badge>
     </div>
 
-    <div class="mv-controls" role="group" aria-label="Theme and tone controls">
+    <div class="mv-topbar__right">
       <button
         type="button"
         class="mv-btn mv-touch-target"
-        onclick={() => (theme = theme === 'dark' ? 'light' : 'dark')}
+        aria-label="Toggle dark or light theme"
+        onclick={() => appStore.toggleTheme()}
       >
-        Theme: {theme}
+        {appStore.theme === 'dark' ? 'Light' : 'Dark'}
       </button>
 
-      {#each ['standard', 'neutral', 'clinical'] as level}
+      {#if isUnlockedDashboard}
+        <select
+          class="mv-tone-select mv-touch-target"
+          aria-label="Adaptive tone preview"
+          value={appStore.toneOverride ?? 'auto'}
+          onchange={e => {
+            const v = (e.currentTarget as HTMLSelectElement).value;
+            appStore.setToneOverride(v === 'auto' ? null : (v as ToneLevel));
+          }}
+        >
+          <option value="auto">Tone: Auto ({appStore.boot?.activeTone ?? 'standard'})</option>
+          <option value="standard">Tone: Standard</option>
+          <option value="neutral">Tone: Neutral</option>
+          <option value="clinical">Tone: Clinical</option>
+        </select>
+
         <button
           type="button"
           class="mv-btn mv-touch-target"
-          class:mv-btn--active={tone === level}
-          onclick={() => (tone = level as ToneLevel)}
+          onclick={() => appStore.lock()}
         >
-          {level}
+          Lock
         </button>
-      {/each}
+      {/if}
+
+      <mv-crisis-dock
+        compact
+        elevated={appStore.activeTone === 'clinical' || appStore.effectiveRoute === '/crisis'}
+        oncrisisOpen={() => appStore.navigate('/crisis')}
+      ></mv-crisis-dock>
     </div>
   </header>
 
-  <main class="mv-main">
-    {#if errorMessage}
-      <ds-alert type="error" live>{errorMessage}</ds-alert>
-    {/if}
-
-    <section class="mv-surface mv-hero" aria-label="Daily Readiness Score">
-      <mv-readiness-ring {score} {baseline} label="Readiness Score" size={220}></mv-readiness-ring>
-
-      <div class="mv-voice-panel">
-        <mv-voice-waveform levels={sampleLevels} active={running} processing={running}
-        ></mv-voice-waveform>
-
+  <div class="mv-workspace" class:mv-workspace--with-nav={isUnlockedDashboard}>
+    {#if isUnlockedDashboard}
+      <nav class="mv-nav" aria-label="Primary navigation">
         <button
           type="button"
-          class="mv-btn mv-btn--primary mv-touch-target"
-          disabled={running}
-          onclick={executePoc}
+          class="mv-nav__item mv-touch-target"
+          class:mv-nav__item--active={appStore.effectiveRoute === '/'}
+          onclick={() => appStore.navigate('/')}
         >
-          {running ? 'Running Edge Pipeline…' : 'Run Phase 0 Rust Edge POC'}
+          Home
         </button>
-      </div>
-    </section>
+        <button
+          type="button"
+          class="mv-nav__item mv-touch-target"
+          class:mv-nav__item--active={appStore.effectiveRoute === '/check-in'}
+          onclick={() => appStore.navigate('/check-in')}
+        >
+          Check-In
+        </button>
+        <button
+          type="button"
+          class="mv-nav__item mv-touch-target"
+          class:mv-nav__item--active={appStore.effectiveRoute === '/crisis'}
+          onclick={() => appStore.navigate('/crisis')}
+        >
+          Support
+        </button>
+      </nav>
+    {/if}
 
-    <section class="mv-grid-section" aria-label="Quiet Coach Feedback">
-      <mv-coach-card {emotion} {tone} message={coachMessage} processing-type="edge"></mv-coach-card>
-
-      {#if pocReport}
-        <article class="mv-card mv-poc-report" aria-live="polite">
-          <h2>Rust Core POC Verification</h2>
-          <dl class="mv-metrics">
-            <div>
-              <dt>SQLCipher AES-256</dt>
-              <dd>{pocReport.sqlcipherVerified ? 'Verified (wrong key rejected)' : 'Preview'}</dd>
-            </div>
-            <div>
-              <dt>MFCC DSP (rustfft)</dt>
-              <dd>{pocReport.mfccFrames} frames × {pocReport.mfccCoefficients} coeffs</dd>
-            </div>
-            <div>
-              <dt>ML Runtime</dt>
-              <dd>{pocReport.mlEngine} ({pocReport.mlInferenceMs} ms)</dd>
-            </div>
-          </dl>
-        </article>
+    <main class="mv-main">
+      {#if appStore.error}
+        <ds-alert type="error" live>{appStore.error}</ds-alert>
       {/if}
-    </section>
-  </main>
+
+      {#if appStore.loading}
+        <div class="mv-surface mv-loading-card">Unlocking MoodVoice…</div>
+      {:else if appStore.effectiveRoute === '/crisis'}
+        <CrisisScreen />
+      {:else if appStore.effectiveRoute === '/auth/setup'}
+        <AuthSetupScreen />
+      {:else if appStore.effectiveRoute === '/auth'}
+        <AuthUnlockScreen />
+      {:else if appStore.effectiveRoute === '/onboarding'}
+        <OnboardingScreen />
+      {:else if appStore.effectiveRoute === '/consent'}
+        <BiometricConsentScreen />
+      {:else if appStore.effectiveRoute === '/consent/research'}
+        <ResearchConsentScreen />
+      {:else if appStore.effectiveRoute === '/trusted-circle/setup'}
+        <TrustedCircleSetupScreen />
+      {:else if appStore.effectiveRoute === '/onboarding/disclaimers'}
+        <DisclaimersScreen />
+      {:else if appStore.effectiveRoute === '/onboarding/first-check-in'}
+        <VoiceCheckInScreen isFirstCheckIn={true} />
+      {:else if appStore.effectiveRoute === '/check-in'}
+        <VoiceCheckInScreen />
+      {:else}
+        <HomeScreen />
+      {/if}
+    </main>
+  </div>
 </div>
 
 <style>
-  .mv-shell {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: calc(1.25rem + var(--mv-safe-top, 0px)) 1.25rem calc(2rem + var(--mv-safe-bottom, 0px));
+  .mv-app-frame {
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
+    padding-top: var(--mv-safe-top, 0px);
+    padding-bottom: var(--mv-safe-bottom, 0px);
+  }
+
+  .mv-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.875rem 1.25rem;
+    border-bottom: 1px solid var(--mv-border-subtle);
+    background: var(--mv-bg-surface);
+  }
+
+  .mv-topbar__left,
+  .mv-topbar__right {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    flex-wrap: wrap;
+  }
+
+  .mv-brand-btn {
+    background: none;
+    border: 0;
+    padding: 0;
+    font-size: 1.35rem;
+    font-weight: 600;
+    color: var(--mv-text-primary);
+    cursor: pointer;
+  }
+
+  .mv-workspace {
+    flex: 1;
+    width: 100%;
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 1.5rem 1.25rem 5rem;
+    display: grid;
+    grid-template-columns: 1fr;
     gap: 1.5rem;
   }
 
-  .mv-header {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
+  @media (min-width: 820px) {
+    .mv-workspace--with-nav {
+      grid-template-columns: 200px 1fr;
+      align-items: start;
+      padding-bottom: 2rem;
+    }
   }
 
-  .mv-brand {
+  .mv-nav {
     display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .mv-brand__title {
-    margin: 0;
-    font-size: 1.5rem;
-    font-weight: 600;
-  }
-
-  .mv-controls {
-    display: flex;
-    flex-wrap: wrap;
     gap: 0.5rem;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 0.5rem 1rem calc(0.5rem + var(--mv-safe-bottom, 0px));
+    background: var(--mv-bg-surface);
+    border-top: 1px solid var(--mv-border-subtle);
+    z-index: 20;
+    justify-content: space-around;
+  }
+
+  @media (min-width: 820px) {
+    .mv-nav {
+      position: sticky;
+      top: 1.25rem;
+      flex-direction: column;
+      border-top: 0;
+      border: 1px solid var(--mv-border-subtle);
+      border-radius: 16px;
+      padding: 0.75rem;
+      box-shadow: var(--mv-shadow-soft);
+    }
+  }
+
+  .mv-nav__item {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--mv-text-secondary);
+    border-radius: 10px;
+    padding: 0.6rem 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .mv-nav__item--active {
+    background: var(--ds-color-primary-base);
+    color: #ffffff;
   }
 
   .mv-main {
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
-  }
-
-  .mv-hero {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    align-items: center;
-    gap: 1.5rem;
-    padding: 1.75rem;
-  }
-
-  .mv-voice-panel {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 1rem;
-  }
-
-  .mv-grid-section {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: 1.25rem;
   }
 
-  .mv-btn {
+  .mv-loading-card {
+    padding: 2rem;
+    text-align: center;
+  }
+
+  .mv-tone-select {
+    border-radius: 10px;
+    padding: 0.45rem 0.75rem;
+  }
+
+  :global(.mv-flow-card) {
+    max-width: 680px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 1.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.35rem;
+  }
+
+  :global(.mv-flow-header) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  :global(.mv-flow-header h1) {
+    margin: 0;
+    font-size: 1.55rem;
+    line-height: 1.25;
+  }
+
+  :global(.mv-muted) {
+    color: var(--mv-text-secondary);
+    margin: 0;
+    line-height: 1.5;
+  }
+
+  :global(.mv-bullet-list) {
+    margin: 0;
+    padding-left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    color: var(--mv-text-primary);
+  }
+
+  :global(.mv-flow-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  :global(.mv-btn) {
     border: 1px solid var(--mv-border-subtle);
     background: var(--mv-bg-card);
     color: var(--mv-text-primary);
     border-radius: 10px;
-    padding: 0.55rem 1rem;
+    padding: 0.6rem 1.1rem;
     cursor: pointer;
     font-weight: 500;
-    text-transform: capitalize;
     box-shadow: var(--mv-shadow-soft);
-    transition: background-color var(--mv-motion-duration) ease;
   }
 
-  .mv-btn--active,
-  .mv-btn--primary {
+  :global(.mv-btn--primary),
+  :global(.mv-btn--active) {
     background: var(--ds-color-primary-base);
     border-color: var(--ds-color-primary-base);
     color: #ffffff;
   }
 
-  .mv-poc-report h2 {
-    font-size: 1.05rem;
-    margin: 0 0 0.75rem;
+  :global(.mv-btn:disabled) {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
-  .mv-metrics {
+  :global(.mv-option-grid) {
     display: grid;
-    gap: 0.6rem;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.875rem;
+  }
+
+  :global(.mv-option-card) {
+    text-align: left;
+    padding: 1rem;
+    border-radius: 12px;
+    border: 2px solid var(--mv-border-subtle);
+    background: var(--mv-bg-card);
+    color: var(--mv-text-primary);
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    cursor: pointer;
+  }
+
+  :global(.mv-option-card--selected) {
+    border-color: var(--ds-color-primary-base);
+  }
+
+  :global(.mv-checkbox-row) {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    line-height: 1.45;
+    cursor: pointer;
+  }
+
+  :global(.mv-checkbox-row input) {
+    width: 22px;
+    height: 22px;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+
+  :global(.mv-step-dots) {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: center;
+  }
+
+  :global(.mv-step-dot) {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--mv-border-subtle);
+  }
+
+  :global(.mv-step-dot--active) {
+    width: 26px;
+    background: var(--ds-color-primary-base);
+  }
+
+  :global(.mv-form),
+  :global(.mv-hotline-list),
+  :global(.mv-contact-list),
+  :global(.mv-history-list),
+  :global(.mv-dashboard),
+  :global(.mv-results-stage),
+  :global(.mv-confirm-box) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+  }
+
+  :global(.mv-form-row) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 0.75rem;
+  }
+
+  :global(.mv-field) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.875rem;
+  }
+
+  :global(.mv-contact-list),
+  :global(.mv-history-list) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  :global(.mv-contact-item),
+  :global(.mv-history-item) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  :global(.mv-history-item) {
+    padding: 0.65rem 0;
+    border-bottom: 1px solid var(--mv-border-subtle);
+  }
+
+  :global(.mv-history-item:last-child) {
+    border-bottom: 0;
+  }
+
+  :global(.mv-score-pill) {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    background: var(--mv-bg-elevated);
+    border: 1px solid var(--mv-border-subtle);
+  }
+
+  :global(.mv-hotline-btn) {
+    text-align: left;
+    padding: 0.875rem 1rem;
+    border-radius: 12px;
+    border: 1px solid var(--mv-border-subtle);
+    background: var(--mv-bg-surface);
+    color: var(--mv-text-primary);
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    cursor: pointer;
+  }
+
+  :global(.mv-capture-stage) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1rem 0;
+  }
+
+  :global(.mv-chip-grid) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  :global(.mv-chip) {
+    border: 1px solid var(--mv-border-subtle);
+    background: var(--mv-bg-surface);
+    color: var(--mv-text-primary);
+    border-radius: 999px;
+    padding: 0.45rem 0.9rem;
+    text-transform: capitalize;
+    cursor: pointer;
+  }
+
+  :global(.mv-chip--selected) {
+    background: var(--ds-color-primary-base);
+    border-color: var(--ds-color-primary-base);
+    color: #ffffff;
+  }
+
+  :global(.mv-hero) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.75rem;
+  }
+
+  :global(.mv-hero-actions) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  :global(.mv-hero-actions h1),
+  :global(.mv-section-header h2) {
     margin: 0;
   }
 
-  .mv-metrics dt {
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--mv-text-secondary);
+  :global(.mv-button-row),
+  :global(.mv-section-header),
+  :global(.mv-controls) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
   }
 
-  .mv-metrics dd {
-    margin: 0.1rem 0 0;
-    font-size: 0.95rem;
-    font-weight: 500;
+  :global(.mv-button-row),
+  :global(.mv-controls) {
+    justify-content: flex-start;
+  }
+
+  :global(.mv-capitalize) {
+    text-transform: capitalize;
   }
 </style>

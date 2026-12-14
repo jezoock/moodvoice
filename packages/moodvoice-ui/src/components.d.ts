@@ -6,7 +6,9 @@
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { ToneLevel } from "./components/coach-card/coach-card";
+import { VoiceOrbState } from "./components/voice-orb/voice-orb";
 export { ToneLevel } from "./components/coach-card/coach-card";
+export { VoiceOrbState } from "./components/voice-orb/voice-orb";
 export namespace Components {
     /**
      * Light-DOM "Quiet Coach" adaptive response card.
@@ -40,6 +42,58 @@ export namespace Components {
         "tone": ToneLevel;
     }
     /**
+     * Light-DOM always-accessible emergency resource trigger (FR22 / UX 56x56px target).
+     * Calm and unobtrusive in standard/neutral states, highlighted in clinical/crisis mode.
+     */
+    interface MvCrisisDock {
+        /**
+          * Compact mode for top bars or mobile headers while keeping >=56px touch area.
+          * @default false
+         */
+        "compact": boolean;
+        /**
+          * Whether the app is currently in elevated / clinical tone.
+          * @default false
+         */
+        "elevated": boolean;
+        /**
+          * Button text shown alongside the calm lifeline icon.
+          * @default 'Support & Crisis Resources'
+         */
+        "label": string;
+    }
+    /**
+     * Light-DOM accessible numeric PIN pad for mobile touch (>=48px keys) and desktop keyboard entry.
+     * Emits `pinChange` on every digit change and `pinComplete` once `length` digits are entered.
+     */
+    interface MvPinPad {
+        /**
+          * Disables keypad input while verifying or locked out.
+          * @default false
+         */
+        "disabled": boolean;
+        /**
+          * Optional error message displayed below the indicator dots.
+          * @default ''
+         */
+        "error": string;
+        /**
+          * Optional heading/instruction label read by screen readers.
+          * @default 'Enter your PIN'
+         */
+        "label": string;
+        /**
+          * Number of PIN digits required (default 6).
+          * @default 6
+         */
+        "length": number;
+        /**
+          * Increment this counter from parent to clear the current PIN buffer.
+          * @default 0
+         */
+        "resetToken": number;
+    }
+    /**
      * Light-DOM Readiness Score gauge (1-10) with personal baseline comparison.
      * Follows dot-stash Light-DOM & WCAG 2.1 AA conventions (ux-design-specification.md).
      */
@@ -64,6 +118,37 @@ export namespace Components {
           * @default 210
          */
         "size": number;
+    }
+    /**
+     * Light-DOM primary 1-tap voice capture trigger ("Quiet Coach" core interaction).
+     * Supports 64px / 80px / 96px responsive sizing (ux-design-specification.md) and WCAG labels.
+     */
+    interface MvVoiceOrb {
+        /**
+          * Live normalized amplitude in [0, 1] used for subtle ring feedback during recording.
+          * @default 0
+         */
+        "amplitude": number;
+        /**
+          * Optional caption shown beneath the orb.
+          * @default ''
+         */
+        "caption": string;
+        /**
+          * Disables interaction (e.g., while missing consent or processing).
+          * @default false
+         */
+        "disabled": boolean;
+        /**
+          * Diameter in px (64 compact, 80 standard, 96 large).
+          * @default 84
+         */
+        "size": number;
+        /**
+          * Current capture phase.
+          * @default 'idle'
+         */
+        "state": VoiceOrbState;
     }
     /**
      * Light-DOM voice amplitude waveform visualizer.
@@ -92,6 +177,18 @@ export namespace Components {
         "processing": boolean;
     }
 }
+export interface MvCrisisDockCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLMvCrisisDockElement;
+}
+export interface MvPinPadCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLMvPinPadElement;
+}
+export interface MvVoiceOrbCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLMvVoiceOrbElement;
+}
 declare global {
     /**
      * Light-DOM "Quiet Coach" adaptive response card.
@@ -103,6 +200,49 @@ declare global {
         prototype: HTMLMvCoachCardElement;
         new (): HTMLMvCoachCardElement;
     };
+    interface HTMLMvCrisisDockElementEventMap {
+        "crisisOpen": void;
+    }
+    /**
+     * Light-DOM always-accessible emergency resource trigger (FR22 / UX 56x56px target).
+     * Calm and unobtrusive in standard/neutral states, highlighted in clinical/crisis mode.
+     */
+    interface HTMLMvCrisisDockElement extends Components.MvCrisisDock, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLMvCrisisDockElementEventMap>(type: K, listener: (this: HTMLMvCrisisDockElement, ev: MvCrisisDockCustomEvent<HTMLMvCrisisDockElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLMvCrisisDockElementEventMap>(type: K, listener: (this: HTMLMvCrisisDockElement, ev: MvCrisisDockCustomEvent<HTMLMvCrisisDockElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLMvCrisisDockElement: {
+        prototype: HTMLMvCrisisDockElement;
+        new (): HTMLMvCrisisDockElement;
+    };
+    interface HTMLMvPinPadElementEventMap {
+        "pinChange": string;
+        "pinComplete": string;
+    }
+    /**
+     * Light-DOM accessible numeric PIN pad for mobile touch (>=48px keys) and desktop keyboard entry.
+     * Emits `pinChange` on every digit change and `pinComplete` once `length` digits are entered.
+     */
+    interface HTMLMvPinPadElement extends Components.MvPinPad, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLMvPinPadElementEventMap>(type: K, listener: (this: HTMLMvPinPadElement, ev: MvPinPadCustomEvent<HTMLMvPinPadElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLMvPinPadElementEventMap>(type: K, listener: (this: HTMLMvPinPadElement, ev: MvPinPadCustomEvent<HTMLMvPinPadElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLMvPinPadElement: {
+        prototype: HTMLMvPinPadElement;
+        new (): HTMLMvPinPadElement;
+    };
     /**
      * Light-DOM Readiness Score gauge (1-10) with personal baseline comparison.
      * Follows dot-stash Light-DOM & WCAG 2.1 AA conventions (ux-design-specification.md).
@@ -112,6 +252,27 @@ declare global {
     var HTMLMvReadinessRingElement: {
         prototype: HTMLMvReadinessRingElement;
         new (): HTMLMvReadinessRingElement;
+    };
+    interface HTMLMvVoiceOrbElementEventMap {
+        "orbToggle": VoiceOrbState;
+    }
+    /**
+     * Light-DOM primary 1-tap voice capture trigger ("Quiet Coach" core interaction).
+     * Supports 64px / 80px / 96px responsive sizing (ux-design-specification.md) and WCAG labels.
+     */
+    interface HTMLMvVoiceOrbElement extends Components.MvVoiceOrb, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLMvVoiceOrbElementEventMap>(type: K, listener: (this: HTMLMvVoiceOrbElement, ev: MvVoiceOrbCustomEvent<HTMLMvVoiceOrbElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLMvVoiceOrbElementEventMap>(type: K, listener: (this: HTMLMvVoiceOrbElement, ev: MvVoiceOrbCustomEvent<HTMLMvVoiceOrbElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLMvVoiceOrbElement: {
+        prototype: HTMLMvVoiceOrbElement;
+        new (): HTMLMvVoiceOrbElement;
     };
     /**
      * Light-DOM voice amplitude waveform visualizer.
@@ -125,7 +286,10 @@ declare global {
     };
     interface HTMLElementTagNameMap {
         "mv-coach-card": HTMLMvCoachCardElement;
+        "mv-crisis-dock": HTMLMvCrisisDockElement;
+        "mv-pin-pad": HTMLMvPinPadElement;
         "mv-readiness-ring": HTMLMvReadinessRingElement;
+        "mv-voice-orb": HTMLMvVoiceOrbElement;
         "mv-voice-waveform": HTMLMvVoiceWaveformElement;
     }
 }
@@ -162,6 +326,70 @@ declare namespace LocalJSX {
         "tone"?: ToneLevel;
     }
     /**
+     * Light-DOM always-accessible emergency resource trigger (FR22 / UX 56x56px target).
+     * Calm and unobtrusive in standard/neutral states, highlighted in clinical/crisis mode.
+     */
+    interface MvCrisisDock {
+        /**
+          * Compact mode for top bars or mobile headers while keeping >=56px touch area.
+          * @default false
+         */
+        "compact"?: boolean;
+        /**
+          * Whether the app is currently in elevated / clinical tone.
+          * @default false
+         */
+        "elevated"?: boolean;
+        /**
+          * Button text shown alongside the calm lifeline icon.
+          * @default 'Support & Crisis Resources'
+         */
+        "label"?: string;
+        /**
+          * Emitted when the user taps the crisis resource trigger.
+         */
+        "onCrisisOpen"?: (event: MvCrisisDockCustomEvent<void>) => void;
+    }
+    /**
+     * Light-DOM accessible numeric PIN pad for mobile touch (>=48px keys) and desktop keyboard entry.
+     * Emits `pinChange` on every digit change and `pinComplete` once `length` digits are entered.
+     */
+    interface MvPinPad {
+        /**
+          * Disables keypad input while verifying or locked out.
+          * @default false
+         */
+        "disabled"?: boolean;
+        /**
+          * Optional error message displayed below the indicator dots.
+          * @default ''
+         */
+        "error"?: string;
+        /**
+          * Optional heading/instruction label read by screen readers.
+          * @default 'Enter your PIN'
+         */
+        "label"?: string;
+        /**
+          * Number of PIN digits required (default 6).
+          * @default 6
+         */
+        "length"?: number;
+        /**
+          * Emitted whenever the entered digit string changes.
+         */
+        "onPinChange"?: (event: MvPinPadCustomEvent<string>) => void;
+        /**
+          * Emitted when the entered PIN reaches `length` digits.
+         */
+        "onPinComplete"?: (event: MvPinPadCustomEvent<string>) => void;
+        /**
+          * Increment this counter from parent to clear the current PIN buffer.
+          * @default 0
+         */
+        "resetToken"?: number;
+    }
+    /**
      * Light-DOM Readiness Score gauge (1-10) with personal baseline comparison.
      * Follows dot-stash Light-DOM & WCAG 2.1 AA conventions (ux-design-specification.md).
      */
@@ -186,6 +414,41 @@ declare namespace LocalJSX {
           * @default 210
          */
         "size"?: number;
+    }
+    /**
+     * Light-DOM primary 1-tap voice capture trigger ("Quiet Coach" core interaction).
+     * Supports 64px / 80px / 96px responsive sizing (ux-design-specification.md) and WCAG labels.
+     */
+    interface MvVoiceOrb {
+        /**
+          * Live normalized amplitude in [0, 1] used for subtle ring feedback during recording.
+          * @default 0
+         */
+        "amplitude"?: number;
+        /**
+          * Optional caption shown beneath the orb.
+          * @default ''
+         */
+        "caption"?: string;
+        /**
+          * Disables interaction (e.g., while missing consent or processing).
+          * @default false
+         */
+        "disabled"?: boolean;
+        /**
+          * Emitted when the user activates the voice orb.
+         */
+        "onOrbToggle"?: (event: MvVoiceOrbCustomEvent<VoiceOrbState>) => void;
+        /**
+          * Diameter in px (64 compact, 80 standard, 96 large).
+          * @default 84
+         */
+        "size"?: number;
+        /**
+          * Current capture phase.
+          * @default 'idle'
+         */
+        "state"?: VoiceOrbState;
     }
     /**
      * Light-DOM voice amplitude waveform visualizer.
@@ -221,11 +484,30 @@ declare namespace LocalJSX {
         "processingType": 'edge' | 'cloud';
         "secondary": string;
     }
+    interface MvCrisisDockAttributes {
+        "elevated": boolean;
+        "label": string;
+        "compact": boolean;
+    }
+    interface MvPinPadAttributes {
+        "length": number;
+        "label": string;
+        "error": string;
+        "disabled": boolean;
+        "resetToken": number;
+    }
     interface MvReadinessRingAttributes {
         "score": number | null;
         "baseline": number | null;
         "label": string;
         "size": number;
+    }
+    interface MvVoiceOrbAttributes {
+        "state": VoiceOrbState;
+        "amplitude": number;
+        "size": number;
+        "disabled": boolean;
+        "caption": string;
     }
     interface MvVoiceWaveformAttributes {
         "active": boolean;
@@ -235,7 +517,10 @@ declare namespace LocalJSX {
 
     interface IntrinsicElements {
         "mv-coach-card": Omit<MvCoachCard, keyof MvCoachCardAttributes> & { [K in keyof MvCoachCard & keyof MvCoachCardAttributes]?: MvCoachCard[K] } & { [K in keyof MvCoachCard & keyof MvCoachCardAttributes as `attr:${K}`]?: MvCoachCardAttributes[K] } & { [K in keyof MvCoachCard & keyof MvCoachCardAttributes as `prop:${K}`]?: MvCoachCard[K] };
+        "mv-crisis-dock": Omit<MvCrisisDock, keyof MvCrisisDockAttributes> & { [K in keyof MvCrisisDock & keyof MvCrisisDockAttributes]?: MvCrisisDock[K] } & { [K in keyof MvCrisisDock & keyof MvCrisisDockAttributes as `attr:${K}`]?: MvCrisisDockAttributes[K] } & { [K in keyof MvCrisisDock & keyof MvCrisisDockAttributes as `prop:${K}`]?: MvCrisisDock[K] };
+        "mv-pin-pad": Omit<MvPinPad, keyof MvPinPadAttributes> & { [K in keyof MvPinPad & keyof MvPinPadAttributes]?: MvPinPad[K] } & { [K in keyof MvPinPad & keyof MvPinPadAttributes as `attr:${K}`]?: MvPinPadAttributes[K] } & { [K in keyof MvPinPad & keyof MvPinPadAttributes as `prop:${K}`]?: MvPinPad[K] };
         "mv-readiness-ring": Omit<MvReadinessRing, keyof MvReadinessRingAttributes> & { [K in keyof MvReadinessRing & keyof MvReadinessRingAttributes]?: MvReadinessRing[K] } & { [K in keyof MvReadinessRing & keyof MvReadinessRingAttributes as `attr:${K}`]?: MvReadinessRingAttributes[K] } & { [K in keyof MvReadinessRing & keyof MvReadinessRingAttributes as `prop:${K}`]?: MvReadinessRing[K] };
+        "mv-voice-orb": Omit<MvVoiceOrb, keyof MvVoiceOrbAttributes> & { [K in keyof MvVoiceOrb & keyof MvVoiceOrbAttributes]?: MvVoiceOrb[K] } & { [K in keyof MvVoiceOrb & keyof MvVoiceOrbAttributes as `attr:${K}`]?: MvVoiceOrbAttributes[K] } & { [K in keyof MvVoiceOrb & keyof MvVoiceOrbAttributes as `prop:${K}`]?: MvVoiceOrb[K] };
         "mv-voice-waveform": Omit<MvVoiceWaveform, keyof MvVoiceWaveformAttributes> & { [K in keyof MvVoiceWaveform & keyof MvVoiceWaveformAttributes]?: MvVoiceWaveform[K] } & { [K in keyof MvVoiceWaveform & keyof MvVoiceWaveformAttributes as `attr:${K}`]?: MvVoiceWaveformAttributes[K] } & { [K in keyof MvVoiceWaveform & keyof MvVoiceWaveformAttributes as `prop:${K}`]?: MvVoiceWaveform[K] };
     }
 }
@@ -249,10 +534,25 @@ declare module "@stencil/core" {
              */
             "mv-coach-card": LocalJSX.IntrinsicElements["mv-coach-card"] & JSXBase.HTMLAttributes<HTMLMvCoachCardElement>;
             /**
+             * Light-DOM always-accessible emergency resource trigger (FR22 / UX 56x56px target).
+             * Calm and unobtrusive in standard/neutral states, highlighted in clinical/crisis mode.
+             */
+            "mv-crisis-dock": LocalJSX.IntrinsicElements["mv-crisis-dock"] & JSXBase.HTMLAttributes<HTMLMvCrisisDockElement>;
+            /**
+             * Light-DOM accessible numeric PIN pad for mobile touch (>=48px keys) and desktop keyboard entry.
+             * Emits `pinChange` on every digit change and `pinComplete` once `length` digits are entered.
+             */
+            "mv-pin-pad": LocalJSX.IntrinsicElements["mv-pin-pad"] & JSXBase.HTMLAttributes<HTMLMvPinPadElement>;
+            /**
              * Light-DOM Readiness Score gauge (1-10) with personal baseline comparison.
              * Follows dot-stash Light-DOM & WCAG 2.1 AA conventions (ux-design-specification.md).
              */
             "mv-readiness-ring": LocalJSX.IntrinsicElements["mv-readiness-ring"] & JSXBase.HTMLAttributes<HTMLMvReadinessRingElement>;
+            /**
+             * Light-DOM primary 1-tap voice capture trigger ("Quiet Coach" core interaction).
+             * Supports 64px / 80px / 96px responsive sizing (ux-design-specification.md) and WCAG labels.
+             */
+            "mv-voice-orb": LocalJSX.IntrinsicElements["mv-voice-orb"] & JSXBase.HTMLAttributes<HTMLMvVoiceOrbElement>;
             /**
              * Light-DOM voice amplitude waveform visualizer.
              * Renders calm bar amplitudes during voice capture and gentle idle/processing states.

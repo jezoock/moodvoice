@@ -5,11 +5,13 @@ declare namespace svelteHTML {
     'ds-alert': Record<string, unknown>;
     'ds-badge': Record<string, unknown>;
     'ds-block': Record<string, unknown>;
+    'ds-field': Record<string, unknown>;
     'ds-heading': Record<string, unknown>;
     'ds-icon': Record<string, unknown>;
     'ds-panel': Record<string, unknown>;
     'ds-panel-group': Record<string, unknown>;
     'ds-rsp': Record<string, unknown>;
+    'ds-thumb': Record<string, unknown>;
     'ds-title-bar': Record<string, unknown>;
     'ds-toggle': Record<string, unknown>;
     'ds-trigger': Record<string, unknown>;
@@ -33,6 +35,32 @@ declare namespace svelteHTML {
       message?: string;
       'processing-type'?: 'edge' | 'cloud';
       secondary?: string;
+      [key: string]: unknown;
+    };
+    'mv-pin-pad': {
+      length?: number;
+      label?: string;
+      error?: string;
+      disabled?: boolean;
+      resetToken?: number;
+      onpinChange?: (event: CustomEvent<string>) => void;
+      onpinComplete?: (event: CustomEvent<string>) => void;
+      [key: string]: unknown;
+    };
+    'mv-voice-orb': {
+      state?: 'idle' | 'recording' | 'processing';
+      amplitude?: number;
+      size?: number;
+      disabled?: boolean;
+      caption?: string;
+      onorbToggle?: (event: CustomEvent<string>) => void;
+      [key: string]: unknown;
+    };
+    'mv-crisis-dock': {
+      elevated?: boolean;
+      label?: string;
+      compact?: boolean;
+      oncrisisOpen?: (event: CustomEvent<void>) => void;
       [key: string]: unknown;
     };
   }

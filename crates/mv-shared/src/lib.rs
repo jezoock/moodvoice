@@ -249,6 +249,32 @@ pub struct CloudEmotionResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
+pub struct CrisisHotline {
+    pub country: String,
+    pub name: String,
+    pub number: String,
+    pub description: String,
+    pub is_text_line: bool,
+    pub action_uri: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PinVerifyResult {
+    pub authenticated: bool,
+    pub remaining_attempts: u32,
+    pub locked_until: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckInSubmissionResult {
+    pub record: CheckInRecord,
+    pub baseline: BaselineComparison,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct PocStatusReport {
     pub sqlcipher_verified: bool,
     pub mfcc_frames: u32,

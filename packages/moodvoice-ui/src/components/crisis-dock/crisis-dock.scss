@@ -1,0 +1,42 @@
+mv-crisis-dock {
+  display: inline-block;
+}
+
+.mv-crisis-dock__button {
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--mv-border-subtle, #333333);
+  background: var(--mv-bg-card, #252525);
+  color: var(--mv-text-secondary, #a8a8a8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--mv-motion-duration, 250ms) ease,
+    border-color var(--mv-motion-duration, 250ms) ease,
+    color var(--mv-motion-duration, 250ms) ease;
+}
+
+.mv-crisis-dock--compact .mv-crisis-dock__button {
+  padding: 0;
+  width: 56px;
+}
+
+.mv-crisis-dock__button:hover,
+.mv-crisis-dock--elevated .mv-crisis-dock__button {
+  background: var(--mv-crisis-dock-bg, #3b1719);
+  border-color: var(--mv-crisis-dock-border, #cf6666);
+  color: var(--mv-crisis-dock-text, #fde2e2);
+}
+
+.mv-crisis-dock__icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}

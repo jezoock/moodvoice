@@ -1,0 +1,108 @@
+mv-voice-orb {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.mv-voice-orb__wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.mv-voice-orb__halo {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--mv-orb-accent, #5b9a8b);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 140ms ease, opacity var(--mv-motion-duration, 250ms) ease;
+}
+
+.mv-voice-orb--recording .mv-voice-orb__halo {
+  opacity: 0.22;
+}
+
+.mv-voice-orb--processing .mv-voice-orb__halo {
+  opacity: 0.16;
+  animation: mv-orb-pulse 1.8s ease-in-out infinite;
+}
+
+.mv-voice-orb__button {
+  position: relative;
+  border-radius: 50%;
+  border: 2px solid var(--mv-orb-accent, #5b9a8b);
+  background: var(--mv-orb-bg, #252525);
+  color: var(--mv-orb-accent, #5b9a8b);
+  box-shadow: var(--mv-orb-shadow, none);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color var(--mv-motion-duration, 250ms) ease,
+    color var(--mv-motion-duration, 250ms) ease,
+    transform 120ms ease;
+}
+
+.mv-voice-orb--recording .mv-voice-orb__button {
+  background: var(--mv-orb-accent, #5b9a8b);
+  color: #ffffff;
+  box-shadow: var(--mv-orb-shadow-active, none);
+}
+
+.mv-voice-orb__button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.mv-voice-orb__mic {
+  width: 32px;
+  height: 32px;
+}
+
+.mv-voice-orb__stop-glyph {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: currentColor;
+}
+
+.mv-voice-orb__spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid currentColor;
+  border-top-color: transparent;
+  animation: mv-orb-spin 1.1s linear infinite;
+}
+
+.mv-voice-orb__caption {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--mv-text-secondary, #a8a8a8);
+  text-align: center;
+}
+
+@keyframes mv-orb-pulse {
+  0%,
+  100% {
+    transform: scale(0.95);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes mv-orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-voice-orb--processing .mv-voice-orb__halo {
+    animation: none;
+  }
+}

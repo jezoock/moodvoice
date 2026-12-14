@@ -1,12 +1,16 @@
 pub mod crypto;
 pub mod db;
 pub mod emotion;
+pub mod hotlines;
+pub mod keystore;
 pub mod mfcc;
 
 use std::path::Path;
 use std::time::Instant;
 
-use mv_shared::{AppError, PocStatusReport, ProcessingPreference};
+use mv_shared::{
+    AppError, CheckInSubmissionResult, PocStatusReport, ProcessingPreference,
+};
 
 pub use crypto::{decrypt_trusted_circle, encrypt_trusted_circle, hash_pin, verify_pin};
 pub use db::EncryptedStore;
@@ -14,7 +18,65 @@ pub use emotion::{
     EmotionDetectionResult, EmotionDetector, TractEmotionDetector, calculate_baseline,
     generate_coach_response,
 };
+pub use hotlines::crisis_hotlines;
+pub use keystore::{KeyProvider, MemoryKeyProvider, OsKeyProvider, VaultKeys};
 pub use mfcc::{MfccConfig, MfccExtractor};
+
+/// Synthesizes a short 16 kHz harmonic sample when running guided demo / desktop preview check-in
+/// without a live audio buffer yet (replaced by `tauri-plugin-mv-audio` stream in Phase 2).
+pub fn synthesize_demo_voice_pcm(sample_rate: usize, duration_ms: u32, pitch_hz: f64) -> Vec<f64> {
+    let clamped_ms = duration_ms.clamp(400, 5_000) as usize;
+    let total_samples = (sample_rate * clamped_ms) / 1000;
+    (0..total_samples)
+        .map(|i| {
+            let t = i as f64 / sample_rate as f64;
+            0.35 * (2.0 * std::f64::consts::PI * pitch_hz * t).sin()
+                + 0.18 * (2.0 * std::f64::consts::PI * (pitch_hz * 2.8) * t).sin()
+                + 0.08 * (2.0 * std::f64::consts::PI * (pitch_hz * 6.5) * t).sin()
+        })
+        .collect()
+}
+
+/// Runs a consent-gated on-device voice check-in (MFCC -> tract-core -> SQLCipher + baseline).
+pub fn perform_edge_check_in(
+    store: &EncryptedStore,
+    pcm_samples: Option<&[f64]>,
+    sample_rate: usize,
+    duration_ms: u32,
+) -> Result<CheckInSubmissionResult, AppError> {
+    let consent = store.latest_consent()?.ok_or_else(|| {
+        AppError::ConsentRequired(
+            "Explicit biometric voice consent is required before voice analysis (BIPA)".to_string(),
+        )
+    })?;
+
+    let owned_demo;
+    let samples: &[f64] = match pcm_samples {
+        Some(slice) if !slice.is_empty() => slice,
+        _ => {
+            owned_demo = synthesize_demo_voice_pcm(sample_rate, duration_ms.max(1000), 185.0);
+            &owned_demo
+        }
+    };
+
+    let mfcc = MfccExtractor::new(MfccConfig::default()).extract_features(samples, sample_rate)?;
+    let detector = TractEmotionDetector::new()?;
+    let detection = detector.detect_emotion(&mfcc)?;
+
+    let record = emotion::build_check_in_record(
+        &detection,
+        consent.processing_preference,
+        duration_ms.max(400),
+    );
+    let saved = store.insert_check_in(&record)?;
+    let recent = store.recent_check_ins(7)?;
+    let baseline = calculate_baseline(saved.readiness_score, &recent);
+
+    Ok(CheckInSubmissionResult {
+        record: saved,
+        baseline,
+    })
+}
 
 /// Runs the Phase 0 technical proof-of-concept end-to-end inside Rust:
 /// 1. Opens/verifies an AES-256 SQLCipher encrypted database (rejects wrong key)
@@ -22,34 +84,22 @@ pub use mfcc::{MfccConfig, MfccExtractor};
 /// 3. Runs a real `tract-core` neural network forward pass (pure Rust, iOS/Android ready)
 /// 4. Persists the resulting check-in into SQLCipher and computes readiness/tone/coach text
 pub fn run_poc_pipeline(db_path: &Path, db_key: &str) -> Result<PocStatusReport, AppError> {
-    // 1. SQLCipher verification
     let store = EncryptedStore::open(db_path, db_key)?;
     let sqlcipher_verified = EncryptedStore::verify_rejects_wrong_key(db_path, "wrong-key-check");
 
-    // 2. Synthesize 1.2s of 16 kHz voice-like harmonic signal and extract MFCCs
     let sample_rate = 16_000usize;
-    let duration_samples = (sample_rate * 12) / 10;
-    let samples: Vec<f64> = (0..duration_samples)
-        .map(|i| {
-            let t = i as f64 / sample_rate as f64;
-            0.35 * (2.0 * std::f64::consts::PI * 180.0 * t).sin()
-                + 0.18 * (2.0 * std::f64::consts::PI * 520.0 * t).sin()
-                + 0.08 * (2.0 * std::f64::consts::PI * 1240.0 * t).sin()
-        })
-        .collect();
+    let samples = synthesize_demo_voice_pcm(sample_rate, 1200, 180.0);
 
     let extractor = MfccExtractor::new(MfccConfig::default());
     let mfcc = extractor.extract_features(&samples, sample_rate)?;
     let mfcc_frames = mfcc.len() as u32;
     let mfcc_coefficients = mfcc.first().map_or(0, |r| r.len() as u32);
 
-    // 3. Run pure-Rust tract-core tensor inference
     let detector = TractEmotionDetector::new()?;
     let started = Instant::now();
     let detection = detector.detect_emotion(&mfcc)?;
     let ml_inference_ms = started.elapsed().as_millis() as u32;
 
-    // 4. Compute score, tone, coach message, and persist encrypted check-in
     let record = emotion::build_check_in_record(&detection, ProcessingPreference::Edge, 1200);
     let saved = store.insert_check_in(&record)?;
 
@@ -84,5 +134,18 @@ mod tests {
         assert!((1..=10).contains(&report.readiness_score));
         assert!(report.coach_response.starts_with("I'm hearing"));
     }
-}
 
+    #[test]
+    fn edge_check_in_blocks_without_bipa_consent_and_succeeds_after() {
+        let store = EncryptedStore::open_in_memory("test-key").expect("mem db");
+        let err = perform_edge_check_in(&store, None, 16_000, 1000).unwrap_err();
+        assert!(matches!(err, AppError::ConsentRequired(_)));
+
+        store
+            .save_consent(ProcessingPreference::Edge)
+            .expect("grant consent");
+        let result = perform_edge_check_in(&store, None, 16_000, 1200).expect("check-in ok");
+        assert!((1..=10).contains(&result.record.readiness_score));
+        assert_eq!(result.baseline.sample_count, 1);
+    }
+}

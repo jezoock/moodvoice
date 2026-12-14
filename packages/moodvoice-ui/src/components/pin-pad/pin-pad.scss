@@ -1,0 +1,97 @@
+mv-pin-pad {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  margin: 0 auto;
+}
+
+.mv-pin-pad__container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  outline-offset: 6px;
+}
+
+.mv-pin-pad__label {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--mv-text-secondary, #a8a8a8);
+  text-align: center;
+}
+
+.mv-pin-pad__dots {
+  display: flex;
+  gap: 0.875rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+}
+
+.mv-pin-pad__dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--mv-border-subtle, #4a4a4a);
+  background: transparent;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.mv-pin-pad__dot--filled {
+  background-color: var(--mv-pin-dot-active, #5b9a8b);
+  border-color: var(--mv-pin-dot-active, #5b9a8b);
+  transform: scale(1.1);
+}
+
+.mv-pin-pad__dot--error {
+  border-color: var(--ds-color-status-error, #cf6666);
+}
+
+.mv-pin-pad__error {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ds-color-status-error, #cf6666);
+  text-align: center;
+}
+
+.mv-pin-pad__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(64px, 1fr));
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.mv-pin-pad__key {
+  min-width: 56px;
+  min-height: 56px;
+  border-radius: 14px;
+  border: 1px solid var(--mv-pin-key-border, #333333);
+  background: var(--mv-pin-key-bg, #252525);
+  color: var(--mv-text-primary, #f5f5f5);
+  box-shadow: var(--mv-pin-key-shadow, none);
+  font-size: 1.375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 100ms ease, background-color 150ms ease;
+}
+
+.mv-pin-pad__key:active:not(:disabled) {
+  transform: scale(0.96);
+  box-shadow: var(--mv-shadow-inset, none);
+}
+
+.mv-pin-pad__key:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mv-pin-pad__key--secondary {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--mv-text-secondary, #a8a8a8);
+}
