@@ -135,6 +135,8 @@ test.describe('MoodVoice Cross-Device E2E (Epics 1–7)', () => {
     await page.getByRole('combobox', { name: 'Notification Type' }).selectOption('crisis_check_in');
     await page.getByRole('button', { name: 'Evaluate Policy' }).click();
     await expect(page.getByText(/Crisis Override Active/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Send Test OS Notification' }).click();
+    await expect(page.getByText(/OS notification dispatched/i)).toBeVisible();
 
     // Verify Privacy-Safe Widget Preview shows Readiness Score without emotion labels (Stories 6.7–6.8)
     const widgetCard = page.locator('.mv-widget-card--small');
@@ -193,16 +195,18 @@ test.describe('MoodVoice Cross-Device E2E (Epics 1–7)', () => {
     await expect(page.getByRole('heading', { name: /Protégez vos données émotionnelles/i })).toBeVisible();
     await expect(page.locator('mv-pin-pad button', { hasText: 'Effacer' })).toBeVisible();
 
-    // Verify crisis screen + Stencil breathing pacer also render in French
+    // Verify crisis screen + Stencil breathing pacer + backend-localized pro resources render in French
     await page.locator('mv-crisis-dock button').click();
     await expect(page.getByRole('heading', { name: /Vous n’avez pas à affronter cela seul/i })).toBeVisible();
+    await expect(page.getByText(/Psychologues remboursés/i)).toBeVisible();
     await expect(page.locator('mv-breathing-pacer .mv-breathing-pacer__btn--primary')).toHaveText(
       'Démarrer la respiration guidée',
     );
 
-    // Switch back to English cleanly
+    // Switch back to English cleanly and verify pro resources switch back to English
     await page.getByRole('button', { name: /Changer la langue/i }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByRole('heading', { name: /You don't have to face this alone/i })).toBeVisible();
+    await expect(page.getByText(/Reimbursed Therapy/i)).toBeVisible();
   });
 });

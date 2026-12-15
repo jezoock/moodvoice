@@ -22,22 +22,27 @@ pub use audio::{
     AudioBuffer, MAX_AUDIO_RETENTION, SilenceDetector, TARGET_SAMPLE_RATE, decode_pcm_i16_le,
     encode_pcm_i16_le, resample_mono, rms_amplitude, wipe_audio_bytes,
 };
-pub use cloud::{CloudSerClient, process_audio_with_preference};
-pub use crisis::{assess_crisis_state, professional_resources};
+pub use cloud::{
+    CloudSerClient, process_audio_with_preference, process_audio_with_preference_localized,
+};
+pub use crisis::{
+    assess_crisis_state, assess_crisis_state_localized, professional_resources,
+    professional_resources_localized,
+};
 pub use crypto::{decrypt_trusted_circle, encrypt_trusted_circle, hash_pin, verify_pin};
 pub use db::{CloudSession, EncryptedStore};
 pub use emotion::{
     EmotionDetectionResult, EmotionDetector, TractEmotionDetector, calculate_baseline,
-    generate_coach_response,
+    generate_coach_response, generate_coach_response_localized,
 };
 pub use hotlines::crisis_hotlines;
 pub use keystore::{KeyProvider, MemoryKeyProvider, OsKeyProvider, VaultKeys};
 pub use mfcc::{MfccConfig, MfccExtractor};
 pub use notifications::{
-    build_widget_snapshot, evaluate_notification, is_within_quiet_hours,
-    write_widget_snapshot_file,
+    build_widget_snapshot, evaluate_notification, evaluate_notification_localized,
+    is_within_quiet_hours, write_widget_snapshot_file,
 };
-pub use patterns::analyze_pattern_intelligence;
+pub use patterns::{analyze_pattern_intelligence, analyze_pattern_intelligence_localized};
 pub use sync::CloudSyncClient;
 
 /// Synthesizes a short 16 kHz harmonic sample when running guided demo / desktop preview check-in
@@ -55,12 +60,24 @@ pub fn synthesize_demo_voice_pcm(sample_rate: usize, duration_ms: u32, pitch_hz:
         .collect()
 }
 
-/// Runs a consent-gated on-device voice check-in (MFCC -> tract-core -> SQLCipher + baseline).
+/// Runs a consent-gated on-device voice check-in (MFCC -> tract-onnx -> SQLCipher + baseline)
+/// with English Quiet Coach copy.
 pub fn perform_edge_check_in(
     store: &EncryptedStore,
     pcm_samples: Option<&[f64]>,
     sample_rate: usize,
     duration_ms: u32,
+) -> Result<CheckInSubmissionResult, AppError> {
+    perform_edge_check_in_localized(store, pcm_samples, sample_rate, duration_ms, "en")
+}
+
+/// Runs a consent-gated on-device voice check-in with Quiet Coach text localized in FR/EN.
+pub fn perform_edge_check_in_localized(
+    store: &EncryptedStore,
+    pcm_samples: Option<&[f64]>,
+    sample_rate: usize,
+    duration_ms: u32,
+    locale: &str,
 ) -> Result<CheckInSubmissionResult, AppError> {
     if store.latest_consent()?.is_none() {
         return Err(AppError::ConsentRequired(
@@ -81,10 +98,11 @@ pub fn perform_edge_check_in(
     let detector = TractEmotionDetector::new()?;
     let detection = detector.detect_emotion(&mfcc)?;
 
-    let record = emotion::build_check_in_record(
+    let record = emotion::build_check_in_record_localized(
         &detection,
         ProcessingPreference::Edge,
         duration_ms.max(400),
+        locale,
     );
     let saved = store.insert_check_in(&record)?;
     let recent = store.recent_check_ins(7)?;
@@ -167,5 +185,9 @@ mod tests {
         assert!((1..=10).contains(&result.record.readiness_score));
         assert_eq!(result.baseline.sample_count, 1);
         assert!(!result.used_edge_fallback);
+
+        let fr_result =
+            perform_edge_check_in_localized(&store, None, 16_000, 1200, "fr").expect("fr ok");
+        assert!(fr_result.record.coach_response.starts_with("J'entends"));
     }
 }

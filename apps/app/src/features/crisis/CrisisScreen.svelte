@@ -27,10 +27,10 @@
   let alertFeedback = $state<string | null>(null);
   let alertBusy = $state(false);
 
-  async function loadRegional(code: string) {
+  async function loadRegional(code: string, locale: 'en' | 'fr') {
     const [h, pro] = await Promise.all([
       getCrisisHotlines(code),
-      getProfessionalResources(code),
+      getProfessionalResources(code, locale),
     ]);
     hotlines = h;
     proResources = pro;
@@ -40,8 +40,11 @@
     return phone.replaceAll(/\s+/g, '');
   }
 
+  $effect(() => {
+    void loadRegional(country, i18n.locale);
+  });
+
   onMount(async () => {
-    await loadRegional(country);
     try {
       contacts = await getTrustedContacts();
     } catch {
@@ -79,11 +82,11 @@
     alertBusy = true;
     alertFeedback = null;
     try {
-      const res = await notifyTrustedCircle(
-        "I'm going through a difficult moment and wanted to reach out to my Trusted Circle.",
-        'high',
-        true,
-      );
+      const alertMessage =
+        i18n.locale === 'fr'
+          ? 'Je traverse un moment difficile et je souhaitais contacter mon Cercle de confiance.'
+          : "I'm going through a difficult moment and wanted to reach out to my Trusted Circle.";
+      const res = await notifyTrustedCircle(alertMessage, 'high', true);
       confirmNotify = false;
       alertFeedback = res.fallbackManualSms
         ? t('crisis.alertFallback')
@@ -114,7 +117,6 @@
         class:mv-btn--active={country === code}
         onclick={() => {
           country = code as typeof country;
-          loadRegional(code);
         }}
       >
         {code}

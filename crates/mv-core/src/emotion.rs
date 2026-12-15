@@ -228,13 +228,110 @@ pub fn calculate_baseline(current_score: u8, recent: &[CheckInRecord]) -> Baseli
     }
 }
 
-/// Generates Quiet Coach adaptive reflection ("I'm hearing..." voice, Story 2.7).
+fn is_fr(locale: &str) -> bool {
+    locale.trim().to_ascii_lowercase().starts_with("fr")
+}
+
+fn emotion_label_fr(emotion: Emotion) -> &'static str {
+    match emotion {
+        Emotion::Calm => "calme",
+        Emotion::Content => "sereine",
+        Emotion::Focused => "concentrée",
+        Emotion::Energized => "énergique",
+        Emotion::Mixed => "nuancée",
+        Emotion::Tired => "fatiguée",
+        Emotion::Anxious => "anxieuse",
+        Emotion::Stressed => "stressée",
+        Emotion::Sad => "triste",
+        Emotion::Overwhelmed => "submergée",
+    }
+}
+
+/// Generates Quiet Coach adaptive reflection ("I'm hearing..." voice, Story 2.7) in English.
 pub fn generate_coach_response(
     emotion: Emotion,
     tone: ToneLevel,
     intensity: EmotionalIntensity,
     secondary: &[Emotion],
 ) -> String {
+    generate_coach_response_localized(emotion, tone, intensity, secondary, "en")
+}
+
+/// Generates Quiet Coach adaptive reflection in French (`"fr"`) or English (`"en"`).
+pub fn generate_coach_response_localized(
+    emotion: Emotion,
+    tone: ToneLevel,
+    intensity: EmotionalIntensity,
+    secondary: &[Emotion],
+    locale: &str,
+) -> String {
+    if is_fr(locale) {
+        let base = match (tone, emotion) {
+            (ToneLevel::Standard, Emotion::Energized) => {
+                "J'entends une énergie vive et dynamique aujourd'hui. Orientez-la vers ce qui compte vraiment pour vous."
+            }
+            (ToneLevel::Standard, Emotion::Content) => {
+                "J'entends une énergie sereine et apaisée. C'est une solide base pour avancer."
+            }
+            (ToneLevel::Standard, Emotion::Calm) => {
+                "J'entends une énergie calme et posée aujourd'hui. C'est une belle base sur laquelle vous appuyer."
+            }
+            (ToneLevel::Standard, Emotion::Focused) => {
+                "J'entends une énergie concentrée et claire. Vous êtes prêt(e) à avancer sereinement."
+            }
+            (ToneLevel::Neutral, Emotion::Tired) => {
+                "J'entends de la fatigue dans votre voix. Votre corps vous envoie un signal — écoutez-le."
+            }
+            (ToneLevel::Neutral, Emotion::Anxious) => {
+                "J'entends une énergie anxieuse. C'est réel, et vous avez le droit de prendre un instant pour respirer."
+            }
+            (ToneLevel::Neutral, Emotion::Stressed) => {
+                "J'entends du stress aujourd'hui. Essayez d'alléger ne serait-ce qu'une chose sur votre journée."
+            }
+            (ToneLevel::Clinical, Emotion::Sad) => {
+                "J'entends une vraie tristesse en ce moment. Avancez un moment à la fois — vous n'êtes pas seul(e)."
+            }
+            (ToneLevel::Clinical, Emotion::Overwhelmed) => {
+                "J'entends une réelle difficulté en ce moment. Prenez une étape à la fois — vous n'êtes pas seul(e)."
+            }
+            (ToneLevel::Clinical, _) => {
+                "J'entends que ce moment est difficile. Avancez pas à pas, et sachez que du soutien reste accessible à tout instant."
+            }
+            (ToneLevel::Neutral, _) => {
+                "J'entends votre état d'esprit aujourd'hui. C'est normal d'avoir des journées nuancées — allez à votre rythme."
+            }
+            (ToneLevel::Standard, _) => {
+                "J'entends votre énergie du moment. Accordez-vous l'espace d'avancer à votre rythme."
+            }
+        };
+
+        let mut response = match intensity {
+            EmotionalIntensity::Moderate => base.to_string(),
+            EmotionalIntensity::Strong => {
+                format!("{base} (Intensité marquée : {}.)", emotion_label_fr(emotion))
+            }
+            EmotionalIntensity::Mild => {
+                format!("{base} (Nuance légère : {}.)", emotion_label_fr(emotion))
+            }
+        };
+
+        if !secondary.is_empty() {
+            let connector = match tone {
+                ToneLevel::Standard => "Je perçois aussi une touche d'énergie",
+                ToneLevel::Neutral => "Il y a aussi des nuances d'énergie",
+                ToneLevel::Clinical => "Je perçois également une nuance",
+            };
+            let names = match secondary {
+                [a] => emotion_label_fr(*a).to_string(),
+                [a, b, ..] => format!("{} et {}", emotion_label_fr(*a), emotion_label_fr(*b)),
+                [] => String::new(),
+            };
+            response.push_str(&format!(" {connector} {names}."));
+        }
+
+        return response;
+    }
+
     let base = match (tone, emotion) {
         (ToneLevel::Standard, Emotion::Energized) => {
             "I'm hearing vibrant, energized energy today. Channel it into something that matters to you."
@@ -303,18 +400,33 @@ pub fn generate_coach_response(
     response
 }
 
-/// Maps a raw detection into a ready-to-persist [`CheckInRecord`].
+/// Maps a raw detection into a ready-to-persist [`CheckInRecord`] (English default).
 pub fn build_check_in_record(
     detection: &EmotionDetectionResult,
     processing_type: ProcessingPreference,
     duration_ms: u32,
 ) -> CheckInRecord {
+    build_check_in_record_localized(detection, processing_type, duration_ms, "en")
+}
+
+/// Maps a raw detection into a ready-to-persist [`CheckInRecord`] with localized Quiet Coach text.
+pub fn build_check_in_record_localized(
+    detection: &EmotionDetectionResult,
+    processing_type: ProcessingPreference,
+    duration_ms: u32,
+    locale: &str,
+) -> CheckInRecord {
     let score = detection.primary_emotion.readiness_score();
     let tone_level = ToneLevel::from_readiness_score(score);
     let intensity = EmotionalIntensity::from_confidence(detection.confidence);
     let secondary = extract_secondary_emotions(&detection.all_emotions, detection.primary_emotion);
-    let coach_response =
-        generate_coach_response(detection.primary_emotion, tone_level, intensity, &secondary);
+    let coach_response = generate_coach_response_localized(
+        detection.primary_emotion,
+        tone_level,
+        intensity,
+        &secondary,
+        locale,
+    );
 
     CheckInRecord {
         id: 0,
@@ -357,7 +469,14 @@ mod tests {
             .expect("mfcc");
         let detector = TractEmotionDetector::new().expect("init tract-onnx detector");
         assert_eq!(detector.input_dim(), 26);
-        assert!(detector.model_source().contains("moodvoice_ser_v1.onnx"));
+        if std::env::var(ONNX_MODEL_PATH_ENV)
+            .ok()
+            .is_some_and(|v| !v.trim().is_empty())
+        {
+            assert!(detector.model_source().starts_with("file:"));
+        } else {
+            assert!(detector.model_source().contains("moodvoice_ser_v1.onnx"));
+        }
 
         let result = detector.detect_emotion(&mfcc).expect("inference");
         let elapsed_ms = started.elapsed().as_millis();
@@ -382,5 +501,19 @@ mod tests {
             .err()
             .expect("must fail on corrupt bytes");
         assert!(matches!(err, AppError::Inference(_)));
+    }
+
+    #[test]
+    fn generates_french_quiet_coach_responses_with_nuances() {
+        let fr = generate_coach_response_localized(
+            Emotion::Calm,
+            ToneLevel::Standard,
+            EmotionalIntensity::Strong,
+            &[Emotion::Focused],
+            "fr",
+        );
+        assert!(fr.starts_with("J'entends une énergie calme"));
+        assert!(fr.contains("Intensité marquée"));
+        assert!(fr.contains("concentrée"));
     }
 }

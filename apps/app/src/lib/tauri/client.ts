@@ -562,38 +562,50 @@ export async function discardPendingAudio(): Promise<void> {
   await invoke('discard_pending_audio');
 }
 
-export async function stopAndAnalyzeNativeRecording(): Promise<CheckInSubmissionResult> {
-  return invoke<CheckInSubmissionResult>('stop_and_analyze_native_recording');
+export async function stopAndAnalyzeNativeRecording(
+  locale: 'en' | 'fr' = 'en',
+): Promise<CheckInSubmissionResult> {
+  return invoke<CheckInSubmissionResult>('stop_and_analyze_native_recording', { locale });
 }
 
 export async function analyzePcmCheckIn(
   samples: number[],
   sampleRate: number,
   durationMs: number,
+  locale: 'en' | 'fr' = 'en',
 ): Promise<CheckInSubmissionResult> {
   if (!isTauriRuntime()) {
-    return performCheckIn(durationMs);
+    return performCheckIn(durationMs, locale);
   }
   return invoke<CheckInSubmissionResult>('analyze_pcm_check_in', {
     samples,
     sampleRate,
     durationMs,
+    locale,
   });
 }
 
 export async function retryPendingCheckIn(
   useEdgeFallback: boolean,
+  locale: 'en' | 'fr' = 'en',
 ): Promise<CheckInSubmissionResult> {
   if (!isTauriRuntime()) {
-    const res = await performCheckIn(1200);
+    const res = await performCheckIn(1200, locale);
     return { ...res, usedEdgeFallback: useEdgeFallback };
   }
-  return invoke<CheckInSubmissionResult>('retry_pending_check_in', { useEdgeFallback });
+  return invoke<CheckInSubmissionResult>('retry_pending_check_in', {
+    useEdgeFallback,
+    locale,
+  });
 }
 
-export async function performCheckIn(durationMs: number): Promise<CheckInSubmissionResult> {
+export async function performCheckIn(
+  durationMs: number,
+  locale: 'en' | 'fr' = 'en',
+): Promise<CheckInSubmissionResult> {
   if (!isTauriRuntime()) {
     const id = previewStore.checkIns.length + 1;
+    const isFr = locale === 'fr';
     const record: CheckInRecord = {
       id,
       clientUuid: crypto.randomUUID(),
@@ -602,8 +614,9 @@ export async function performCheckIn(durationMs: number): Promise<CheckInSubmiss
       processingType: previewStore.boot.processingPreference ?? 'edge',
       durationMs,
       timestamp: new Date().toISOString(),
-      coachResponse:
-        "I'm hearing calm, steady energy today. That's a good foundation to build on.",
+      coachResponse: isFr
+        ? "J'entends une énergie calme et posée aujourd'hui. C'est une belle base sur laquelle vous appuyer. Je perçois aussi une touche d'énergie concentrée."
+        : "I'm hearing calm, steady energy today. That's a good foundation to build on.",
       secondaryEmotions: ['focused'],
       intensity: 'moderate',
       confidence: 0.78,
@@ -632,7 +645,7 @@ export async function performCheckIn(durationMs: number): Promise<CheckInSubmiss
     previewStore.boot.baseline = baseline;
     return { record, baseline, usedEdgeFallback: false };
   }
-  return invoke<CheckInSubmissionResult>('perform_check_in', { durationMs });
+  return invoke<CheckInSubmissionResult>('perform_check_in', { durationMs, locale });
 }
 
 export async function confirmCheckIn(
@@ -793,7 +806,7 @@ let previewTonePref: TonePreference = 'auto';
 let previewResearchOptIn = false;
 const previewAudits: CrisisAuditEntry[] = [];
 
-const PREVIEW_PRO_RESOURCES: ProfessionalResource[] = [
+const PREVIEW_PRO_RESOURCES_EN: ProfessionalResource[] = [
   {
     name: 'Mon Soutien Psy (Assurance Maladie)',
     category: 'Reimbursed Therapy',
@@ -824,8 +837,43 @@ const PREVIEW_PRO_RESOURCES: ProfessionalResource[] = [
   },
 ];
 
-export async function getPatternIntelligence(days = 30): Promise<PatternIntelligenceReport> {
+const PREVIEW_PRO_RESOURCES_FR: ProfessionalResource[] = [
+  {
+    name: 'Mon Soutien Psy (Assurance Maladie)',
+    category: 'Psychologues remboursés',
+    description: "Jusqu'à 12 séances de psychologue remboursées par an partout en France.",
+    region: 'FR',
+    uri: 'https://monsoutienpsy.ameli.fr/',
+  },
+  {
+    name: 'Psychology Today — Annuaire Thérapeutes',
+    category: 'Thérapeutes agréés',
+    description: 'Recherche de psychothérapeutes agréés par spécialité et téléconsultation.',
+    region: 'US',
+    uri: 'https://www.psychologytoday.com/us/therapists',
+  },
+  {
+    name: 'NHS Talking Therapies',
+    category: 'Thérapie publique',
+    description: 'Accompagnement psychologique gratuit et confidentiel en Angleterre.',
+    region: 'UK',
+    uri: 'https://www.nhs.uk/mental-health/talking-therapies-medicine-treatments/',
+  },
+  {
+    name: 'Find A Helpline — Annuaire mondial',
+    category: 'Soutien international',
+    description: "Lignes d'écoute vérifiées et soutien gratuit dans plus de 130 pays.",
+    region: 'INTL',
+    uri: 'https://findahelpline.com/',
+  },
+];
+
+export async function getPatternIntelligence(
+  days = 30,
+  locale: 'en' | 'fr' = 'en',
+): Promise<PatternIntelligenceReport> {
   if (!isTauriRuntime()) {
+    const isFr = locale === 'fr';
     const list = await getCheckInHistory(days);
     const avg =
       list.length > 0
@@ -844,8 +892,10 @@ export async function getPatternIntelligence(days = 30): Promise<PatternIntellig
           ? [
               {
                 kind: 'consistent_baseline',
-                title: 'Consistent emotional rhythm',
-                narrative: `Your readiness averaged ${avg ?? 7}/10 across ${list.length} recent check-in(s).`,
+                title: isFr ? 'Rythme émotionnel régulier' : 'Consistent emotional rhythm',
+                narrative: isFr
+                  ? `Votre disponibilité moyenne est de ${avg ?? 7}/10 sur ${list.length} check-in(s) récent(s).`
+                  : `Your readiness averaged ${avg ?? 7}/10 across ${list.length} recent check-in(s).`,
                 confidence: 0.82,
                 timeframeDays: days,
               },
@@ -857,26 +907,36 @@ export async function getPatternIntelligence(days = 30): Promise<PatternIntellig
         expectedRecoveryDays: dipping ? 2 : null,
         confidence: 0.72,
         guidance: dipping
-          ? 'Dips like this typically rebound within ~2 days with light rest and reduced pressure.'
-          : 'You are near your personal baseline today — keep pacing gently.',
+          ? isFr
+            ? 'Les baisses comme celle-ci remontent généralement en ~2 jours avec du repos léger et moins de pression.'
+            : 'Dips like this typically rebound within ~2 days with light rest and reduced pressure.'
+          : isFr
+            ? "Vous êtes proche de votre référence personnelle aujourd'hui — continuez à avancer en douceur."
+            : 'You are near your personal baseline today — keep pacing gently.',
       },
-      monthlyNarrative: `Across ${list.length} check-in(s) in the last ${days} days, your average readiness is ${avg ?? '—'}/10.`,
+      monthlyNarrative: isFr
+        ? `Sur ${list.length} check-in(s) au cours des ${days} derniers jours, votre disponibilité moyenne est de ${avg ?? '—'}/10.`
+        : `Across ${list.length} check-in(s) in the last ${days} days, your average readiness is ${avg ?? '—'}/10.`,
       recommendations: [
         {
           id: 'breathing-coherent',
           category: 'grounding',
-          title: '2-Minute Coherent Breathing',
-          description: 'Four cycles of 4s inhale / 6s exhale calm your nervous system.',
-          actionLabel: 'Start Breathing',
+          title: isFr ? 'Respiration cohérente de 2 minutes' : '2-Minute Coherent Breathing',
+          description: isFr
+            ? 'Quatre cycles doux inspiration 4 s / expiration 6 s apaisent le système nerveux.'
+            : 'Four cycles of 4s inhale / 6s exhale calm your nervous system.',
+          actionLabel: isFr ? 'Démarrer la respiration' : 'Start Breathing',
           actionRoute: '/history#breathing',
           externalUri: null,
         },
         {
           id: 'deep-focus',
           category: 'momentum',
-          title: 'Protect One Meaningful Block',
-          description: 'Channel your energy into one calm priority before checking messages.',
-          actionLabel: 'New Check-In',
+          title: isFr ? 'Protéger un créneau prioritaire' : 'Protect One Meaningful Block',
+          description: isFr
+            ? 'Orientez votre énergie vers une priorité calme avant de consulter vos messages.'
+            : 'Channel your energy into one calm priority before checking messages.',
+          actionLabel: isFr ? 'Nouveau check-in' : 'New Check-In',
           actionRoute: '/check-in',
           externalUri: null,
         },
@@ -884,25 +944,29 @@ export async function getPatternIntelligence(days = 30): Promise<PatternIntellig
       playlists: [
         {
           id: 'spotify-calm',
-          title: 'Deep Ambient Calm',
-          moodTarget: 'Grounding & Focus',
+          title: isFr ? 'Calme ambiant profond' : 'Deep Ambient Calm',
+          moodTarget: isFr ? 'Ancrage & concentration' : 'Grounding & Focus',
           provider: 'Spotify',
-          description: 'Slow ambient piano & acoustic soundscapes.',
+          description: isFr
+            ? 'Piano ambiant lent et paysages sonores acoustiques.'
+            : 'Slow ambient piano & acoustic soundscapes.',
           uri: 'https://open.spotify.com/search/ambient%20calm%20piano',
         },
         {
           id: 'apple-calm',
-          title: 'Acoustic Clarity',
-          moodTarget: 'Steady Energy',
+          title: isFr ? 'Clarté acoustique' : 'Acoustic Clarity',
+          moodTarget: isFr ? 'Énergie régulière' : 'Steady Energy',
           provider: 'Apple Music',
-          description: 'Warm minimal instrumentals for quiet momentum.',
+          description: isFr
+            ? 'Instrumentaux minimalistes chaleureux pour un élan tranquille.'
+            : 'Warm minimal instrumentals for quiet momentum.',
           uri: 'https://music.apple.com/search?term=acoustic%20calm',
         },
       ],
       generatedAt: new Date().toISOString(),
     };
   }
-  return invoke<PatternIntelligenceReport>('get_pattern_intelligence', { days });
+  return invoke<PatternIntelligenceReport>('get_pattern_intelligence', { days, locale });
 }
 
 export async function setTonePreference(preference: TonePreference): Promise<AppBootstrapState> {
@@ -916,8 +980,11 @@ export async function setTonePreference(preference: TonePreference): Promise<App
   return invoke<AppBootstrapState>('set_tone_preference', { preference });
 }
 
-export async function getCrisisAssessment(): Promise<CrisisAssessment> {
+export async function getCrisisAssessment(
+  locale: 'en' | 'fr' = 'en',
+): Promise<CrisisAssessment> {
   if (!isTauriRuntime()) {
+    const isFr = locale === 'fr';
     const latest = previewStore.checkIns[0];
     const score = latest?.readinessScore ?? 7;
     const high = score <= 2;
@@ -926,14 +993,20 @@ export async function getCrisisAssessment(): Promise<CrisisAssessment> {
       severity: high ? 'high' : elevated ? 'elevated' : 'none',
       recommendedTone: high ? 'clinical' : elevated ? 'neutral' : previewStore.boot.activeTone,
       triggersImOkayPrompt: high,
-      reasons: high ? ['Latest readiness score indicates high strain.'] : [],
+      reasons: high
+        ? [
+            isFr
+              ? 'Le dernier score de disponibilité indique une tension élevée.'
+              : 'Latest readiness score indicates high strain.',
+          ]
+        : [],
       notifyEligibleContacts: previewStore.contacts.length,
       postCrisisFollowUpDue: previewAudits.some(
         a => a.severity === 'high' || a.severity === 'critical',
       ),
     };
   }
-  return invoke<CrisisAssessment>('get_crisis_assessment');
+  return invoke<CrisisAssessment>('get_crisis_assessment', { locale });
 }
 
 export async function respondImOkay(isOkay: boolean, note?: string): Promise<CrisisAuditEntry> {
@@ -994,13 +1067,18 @@ export async function notifyTrustedCircle(
   });
 }
 
-export async function getProfessionalResources(region?: string): Promise<ProfessionalResource[]> {
+export async function getProfessionalResources(
+  region?: string,
+  locale: 'en' | 'fr' = 'en',
+): Promise<ProfessionalResource[]> {
   if (!isTauriRuntime()) {
-    if (!region || region === 'ALL') return PREVIEW_PRO_RESOURCES;
-    return PREVIEW_PRO_RESOURCES.filter(r => r.region === region || r.region === 'INTL');
+    const list = locale === 'fr' ? PREVIEW_PRO_RESOURCES_FR : PREVIEW_PRO_RESOURCES_EN;
+    if (!region || region === 'ALL') return list;
+    return list.filter(r => r.region === region || r.region === 'INTL');
   }
   return invoke<ProfessionalResource[]>('get_professional_resources', {
     region: region ?? null,
+    locale,
   });
 }
 
@@ -1132,8 +1210,10 @@ export async function evaluateNotificationPolicy(
   localHour: number,
   localMinute: number,
   systemDndActive: boolean,
+  locale: 'en' | 'fr' = 'en',
 ): Promise<NotificationEvaluation> {
   if (!isTauriRuntime()) {
+    const isFr = locale === 'fr';
     const s = previewNotifSettings;
     const isCrisis = category === 'crisis_check_in';
     const enabled =
@@ -1156,20 +1236,36 @@ export async function evaluateNotificationPolicy(
       (start < end ? now >= start && now < end : now >= start || now < end);
     const dnd = s.respectSystemDnd && systemDndActive;
 
-    const title = isCrisis
-      ? 'Gentle Check-In'
-      : category === 'morning_reminder'
-        ? 'Morning Readiness'
-        : category === 'pattern_insight'
-          ? 'Emotional Pattern Insight'
-          : 'Weekly Reflection';
-    const body = isCrisis
-      ? 'Checking in gently — are you okay right now? Support is one tap away.'
-      : category === 'morning_reminder'
-        ? 'Good morning. Ready for your check-in?'
-        : category === 'pattern_insight'
-          ? 'Your recent emotional rhythm has a helpful update to review.'
-          : 'Your weekly emotional summary is ready.';
+    const title = isFr
+      ? isCrisis
+        ? 'Contrôle bienveillant'
+        : category === 'morning_reminder'
+          ? 'Disponibilité matinale'
+          : category === 'pattern_insight'
+            ? 'Tendance émotionnelle'
+            : 'Résumé hebdomadaire'
+      : isCrisis
+        ? 'Gentle Check-In'
+        : category === 'morning_reminder'
+          ? 'Morning Readiness'
+          : category === 'pattern_insight'
+            ? 'Emotional Pattern Insight'
+            : 'Weekly Reflection';
+    const body = isFr
+      ? isCrisis
+        ? 'Petit contrôle en douceur — allez-vous bien en ce moment ? Un soutien reste à un tap.'
+        : category === 'morning_reminder'
+          ? 'Bonjour. Prêt(e) pour votre check-in vocal ?'
+          : category === 'pattern_insight'
+            ? 'Votre rythme émotionnel récent présente une tendance utile à consulter.'
+            : 'Votre résumé émotionnel de la semaine est prêt.'
+      : isCrisis
+        ? 'Checking in gently — are you okay right now? Support is one tap away.'
+        : category === 'morning_reminder'
+          ? 'Good morning. Ready for your check-in?'
+          : category === 'pattern_insight'
+            ? 'Your recent emotional rhythm has a helpful update to review.'
+            : 'Your weekly emotional summary is ready.';
     const deepLink = isCrisis
       ? 'moodvoice://crisis'
       : category === 'morning_reminder'
@@ -1184,7 +1280,9 @@ export async function evaluateNotificationPolicy(
         title,
         body,
         deepLink,
-        reason: 'This notification category is currently turned off.',
+        reason: isFr
+          ? 'Cette catégorie de notification est actuellement désactivée.'
+          : 'This notification category is currently turned off.',
       };
     }
     if (isCrisis && s.crisisDndOverride) {
@@ -1197,8 +1295,12 @@ export async function evaluateNotificationPolicy(
         deepLink,
         reason:
           inQuiet || dnd
-            ? 'Delivered immediately via Crisis Notification Override (bypasses Quiet Hours / DND).'
-            : 'Crisis safety check delivered immediately.',
+            ? isFr
+              ? 'Envoyée immédiatement via la priorité alerte de crise (contourne Heures calmes / NPD).'
+              : 'Delivered immediately via Crisis Notification Override (bypasses Quiet Hours / DND).'
+            : isFr
+              ? 'Contrôle de sécurité envoyé immédiatement.'
+              : 'Crisis safety check delivered immediately.',
       };
     }
     if (dnd || inQuiet) {
@@ -1210,8 +1312,12 @@ export async function evaluateNotificationPolicy(
         body,
         deepLink,
         reason: dnd
-          ? 'Held while system Do Not Disturb is active.'
-          : `Held during Quiet Hours (${s.quietHoursStart}–${s.quietHoursEnd}).`,
+          ? isFr
+            ? 'Retenue pendant le mode Ne pas déranger du système.'
+            : 'Held while system Do Not Disturb is active.'
+          : isFr
+            ? `Retenue pendant les Heures calmes (${s.quietHoursStart}–${s.quietHoursEnd}).`
+            : `Held during Quiet Hours (${s.quietHoursStart}–${s.quietHoursEnd}).`,
       };
     }
     return {
@@ -1221,7 +1327,9 @@ export async function evaluateNotificationPolicy(
       title,
       body,
       deepLink,
-      reason: 'Eligible for immediate quiet delivery.',
+      reason: isFr
+        ? 'Éligible pour un envoi calme immédiat.'
+        : 'Eligible for immediate quiet delivery.',
     };
   }
   return invoke<NotificationEvaluation>('evaluate_notification_policy', {
@@ -1229,6 +1337,7 @@ export async function evaluateNotificationPolicy(
     localHour,
     localMinute,
     systemDndActive,
+    locale,
   });
 }
 

@@ -37,10 +37,11 @@ pub fn is_within_quiet_hours(now_minutes: u16, start_hhmm: &str, end_hhmm: &str)
     }
 }
 
-/// Evaluates whether a notification should be delivered right now according to Quiet Coach rules:
-/// - Story 6.1–6.4: Per-category opt-in toggles & helpful non-alarming phrasing
-/// - Story 6.5 (FR52, FR56): Quiet Hours, System DND, and max 1 non-crisis notification per day
-/// - Story 6.6 (FR53): Crisis notifications bypass Quiet Hours & DND when override is enabled
+fn is_fr(locale: &str) -> bool {
+    locale.trim().to_ascii_lowercase().starts_with("fr")
+}
+
+/// Evaluates whether a notification should be delivered right now (English default).
 pub fn evaluate_notification(
     settings: &NotificationSettings,
     category: NotificationCategory,
@@ -50,7 +51,32 @@ pub fn evaluate_notification(
     non_crisis_sent_today: u32,
     context_hint: Option<&str>,
 ) -> NotificationEvaluation {
-    let (title, body, deep_link) = compose_copy(category, context_hint);
+    evaluate_notification_localized(
+        settings,
+        category,
+        local_hour,
+        local_minute,
+        system_dnd_active,
+        non_crisis_sent_today,
+        context_hint,
+        "en",
+    )
+}
+
+/// Evaluates Quiet Coach notification policy with French (`"fr"`) or English (`"en"`) copy & reasons.
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_notification_localized(
+    settings: &NotificationSettings,
+    category: NotificationCategory,
+    local_hour: u8,
+    local_minute: u8,
+    system_dnd_active: bool,
+    non_crisis_sent_today: u32,
+    context_hint: Option<&str>,
+    locale: &str,
+) -> NotificationEvaluation {
+    let fr = is_fr(locale);
+    let (title, body, deep_link) = compose_copy(category, context_hint, fr);
 
     let enabled = match category {
         NotificationCategory::MorningReminder => settings.morning_reminder_enabled,
@@ -67,10 +93,15 @@ pub fn evaluate_notification(
             title,
             body,
             deep_link,
-            reason: format!(
-                "{} notifications are currently turned off in your Quiet Coach settings.",
-                category.as_str().replace('_', " ")
-            ),
+            reason: if fr {
+                "Cette catégorie de notification est actuellement désactivée dans vos réglages Quiet Coach."
+                    .to_string()
+            } else {
+                format!(
+                    "{} notifications are currently turned off in your Quiet Coach settings.",
+                    category.as_str().replace('_', " ")
+                )
+            },
         };
     }
 
@@ -94,8 +125,15 @@ pub fn evaluate_notification(
                 body,
                 deep_link,
                 reason: if in_quiet || dnd_blocked {
-                    "Delivered immediately via Crisis Notification Override (bypasses Quiet Hours / DND)."
-                        .to_string()
+                    if fr {
+                        "Envoyée immédiatement via la priorité alerte de crise (contourne Heures calmes / NPD)."
+                            .to_string()
+                    } else {
+                        "Delivered immediately via Crisis Notification Override (bypasses Quiet Hours / DND)."
+                            .to_string()
+                    }
+                } else if fr {
+                    "Contrôle de sécurité envoyé immédiatement.".to_string()
                 } else {
                     "Crisis safety check delivered immediately.".to_string()
                 },
@@ -110,8 +148,13 @@ pub fn evaluate_notification(
                 title,
                 body,
                 deep_link,
-                reason: "Held because Crisis Notification Override was explicitly disabled by user."
-                    .to_string(),
+                reason: if fr {
+                    "Retenue car la priorité alerte de crise a été explicitement désactivée."
+                        .to_string()
+                } else {
+                    "Held because Crisis Notification Override was explicitly disabled by user."
+                        .to_string()
+                },
             };
         }
 
@@ -122,7 +165,11 @@ pub fn evaluate_notification(
             title,
             body,
             deep_link,
-            reason: "Crisis safety check delivered.".to_string(),
+            reason: if fr {
+                "Contrôle de sécurité envoyé.".to_string()
+            } else {
+                "Crisis safety check delivered.".to_string()
+            },
         };
     }
 
@@ -135,8 +182,12 @@ pub fn evaluate_notification(
             title,
             body,
             deep_link,
-            reason: "Held by Quiet Coach daily cap (max 1 non-crisis notification per day)."
-                .to_string(),
+            reason: if fr {
+                "Retenue par le plafond quotidien Quiet Coach (max 1 notification non urgente par jour)."
+                    .to_string()
+            } else {
+                "Held by Quiet Coach daily cap (max 1 non-crisis notification per day).".to_string()
+            },
         };
     }
 
@@ -148,8 +199,12 @@ pub fn evaluate_notification(
             title,
             body,
             deep_link,
-            reason: "Held while system Do Not Disturb is active; queued for up to 24 hours."
-                .to_string(),
+            reason: if fr {
+                "Retenue pendant le mode Ne pas déranger du système ; mise en file jusqu'à 24 heures."
+                    .to_string()
+            } else {
+                "Held while system Do Not Disturb is active; queued for up to 24 hours.".to_string()
+            },
         };
     }
 
@@ -161,10 +216,17 @@ pub fn evaluate_notification(
             title,
             body,
             deep_link,
-            reason: format!(
-                "Held during Quiet Hours ({}–{}); queued until {}.",
-                settings.quiet_hours_start, settings.quiet_hours_end, settings.quiet_hours_end
-            ),
+            reason: if fr {
+                format!(
+                    "Retenue pendant les Heures calmes ({}–{}) ; mise en attente jusqu'à {}.",
+                    settings.quiet_hours_start, settings.quiet_hours_end, settings.quiet_hours_end
+                )
+            } else {
+                format!(
+                    "Held during Quiet Hours ({}–{}); queued until {}.",
+                    settings.quiet_hours_start, settings.quiet_hours_end, settings.quiet_hours_end
+                )
+            },
         };
     }
 
@@ -175,14 +237,50 @@ pub fn evaluate_notification(
         title,
         body,
         deep_link,
-        reason: "Eligible for immediate quiet delivery.".to_string(),
+        reason: if fr {
+            "Éligible pour un envoi calme immédiat.".to_string()
+        } else {
+            "Eligible for immediate quiet delivery.".to_string()
+        },
     }
 }
 
 fn compose_copy(
     category: NotificationCategory,
     hint: Option<&str>,
+    fr: bool,
 ) -> (String, String, String) {
+    if fr {
+        return match category {
+            NotificationCategory::MorningReminder => (
+                "Disponibilité matinale".to_string(),
+                "Bonjour. Prêt(e) pour votre check-in vocal ?".to_string(),
+                "moodvoice://check-in".to_string(),
+            ),
+            NotificationCategory::PatternInsight => (
+                "Tendance émotionnelle".to_string(),
+                hint.filter(|s| !s.trim().is_empty())
+                    .unwrap_or("Votre rythme émotionnel récent présente une tendance utile à consulter.")
+                    .to_string(),
+                "moodvoice://history".to_string(),
+            ),
+            NotificationCategory::WeeklySummary => (
+                "Résumé hebdomadaire".to_string(),
+                hint.filter(|s| !s.trim().is_empty())
+                    .unwrap_or("Votre résumé émotionnel de la semaine est prêt.")
+                    .to_string(),
+                "moodvoice://history".to_string(),
+            ),
+            NotificationCategory::CrisisCheckIn => (
+                "Contrôle bienveillant".to_string(),
+                hint.filter(|s| !s.trim().is_empty())
+                    .unwrap_or("Petit contrôle en douceur — allez-vous bien en ce moment ? Un soutien reste à un tap.")
+                    .to_string(),
+                "moodvoice://crisis".to_string(),
+            ),
+        };
+    }
+
     match category {
         NotificationCategory::MorningReminder => (
             "Morning Readiness".to_string(),
@@ -374,5 +472,24 @@ mod tests {
         assert!(!serialized.contains("anxious"));
         assert!(!serialized.contains("Sensitive personal reflection"));
         assert!(!serialized.contains("Private diary note"));
+    }
+
+    #[test]
+    fn evaluates_notifications_in_french() {
+        let settings = NotificationSettings::default();
+        let eval = evaluate_notification_localized(
+            &settings,
+            NotificationCategory::CrisisCheckIn,
+            23,
+            30,
+            true,
+            1,
+            None,
+            "fr",
+        );
+        assert!(eval.allowed);
+        assert!(eval.bypasses_dnd);
+        assert_eq!(eval.title, "Contrôle bienveillant");
+        assert!(eval.reason.contains("priorité alerte de crise"));
     }
 }
