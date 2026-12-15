@@ -95,6 +95,9 @@ export const en = {
   'auth.unlock.padLabel': 'Unlock MoodVoice',
   'auth.unlock.lockedUntil': 'Too many failed attempts. Locked until {time}.',
   'auth.unlock.incorrect': 'Incorrect PIN. {count} attempt(s) remaining.',
+  'auth.unlock.biometricBtn': 'Unlock with Face ID / Biometrics',
+  'auth.unlock.biometricPrompt': 'Unlock your encrypted MoodVoice vault',
+  'auth.unlock.biometricFailed': 'Biometric unlock canceled or failed. Enter your PIN below.',
 
   // Onboarding
   'onboarding.stepAria': 'Step {step} of {total}',
@@ -336,9 +339,13 @@ export const en = {
   'notif.simTime': 'Simulated Local Time',
   'notif.simDnd': 'Simulate Device Do Not Disturb ON',
   'notif.simEvaluate': 'Evaluate Policy',
+  'notif.simSendOs': 'Send Test OS Notification',
   'notif.simDelivered': 'Delivered',
   'notif.simHeld': 'Held',
   'notif.simOverrideActive': '(Crisis Override Active)',
+  'notif.osSent': 'OS notification dispatched: “{title}”.',
+  'notif.osHeld': 'Held by Quiet Coach policy (not sent to OS): {reason}',
+  'notif.osDenied': 'OS notification permission was denied in system settings.',
   'notif.widgetHeading': 'Home Screen Widget Preview (iOS WidgetKit & Android Glance)',
   'notif.widgetDesc':
     'Privacy-first: displays ONLY Readiness Score & baseline direction — zero emotional labels or private notes ever appear on your lock/home screen (Stories 6.7 & 6.8).',
@@ -547,6 +554,9 @@ export const fr: Record<TranslationKey, string> = {
   'auth.unlock.padLabel': 'Déverrouiller MoodVoice',
   'auth.unlock.lockedUntil': 'Trop de tentatives échouées. Verrouillé jusqu’à {time}.',
   'auth.unlock.incorrect': 'Code PIN incorrect. {count} tentative(s) restante(s).',
+  'auth.unlock.biometricBtn': 'Déverrouiller avec Face ID / Biométrie',
+  'auth.unlock.biometricPrompt': 'Déverrouiller votre coffre chiffré MoodVoice',
+  'auth.unlock.biometricFailed': 'Déverrouillage biométrique annulé ou échoué. Saisissez votre code PIN.',
 
   // Onboarding
   'onboarding.stepAria': 'Étape {step} sur {total}',
@@ -788,9 +798,13 @@ export const fr: Record<TranslationKey, string> = {
   'notif.simTime': 'Heure locale simulée',
   'notif.simDnd': 'Simuler Ne pas déranger ACTIVÉ',
   'notif.simEvaluate': 'Évaluer la règle',
+  'notif.simSendOs': 'Envoyer une notif OS test',
   'notif.simDelivered': 'Envoyée',
   'notif.simHeld': 'Retenue',
   'notif.simOverrideActive': '(Priorité crise active)',
+  'notif.osSent': 'Notification OS envoyée : « {title} ».',
+  'notif.osHeld': 'Retenue par la règle Quiet Coach (non envoyée à l’OS) : {reason}',
+  'notif.osDenied': 'Autorisation de notification OS refusée dans les réglages système.',
   'notif.widgetHeading': 'Aperçu Widget écran d’accueil (iOS WidgetKit & Android Glance)',
   'notif.widgetDesc':
     'Confidentialité stricte : affiche UNIQUEMENT le score et la direction de référence — zéro émotion ni note privée sur l’écran d’accueil.',

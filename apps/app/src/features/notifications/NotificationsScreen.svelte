@@ -12,6 +12,7 @@
     type NotificationSettings,
     type WidgetSnapshot,
   } from '../../lib/tauri/client';
+  import { sendOsNotification } from '../../lib/tauri/nativePlugins';
 
   let settings = $state<NotificationSettings | null>(null);
   let widget = $state<WidgetSnapshot | null>(null);
@@ -22,6 +23,7 @@
   let simTime = $state('23:15');
   let simDnd = $state(true);
   let simResult = $state<NotificationEvaluation | null>(null);
+  let osFeedback = $state<string | null>(null);
 
   onMount(async () => {
     const [s, w] = await Promise.all([getNotificationSettings(), getWidgetSnapshot()]);
@@ -37,13 +39,38 @@
   }
 
   async function runSimulation() {
+    osFeedback = null;
     const [h, m] = simTime.split(':').map(Number);
     simResult = await evaluateNotificationPolicy(
       simCategory,
       Number.isFinite(h) ? h : 23,
       Number.isFinite(m) ? m : 0,
       simDnd,
+      i18n.locale,
     );
+  }
+
+  async function sendTestOsNotification() {
+    osFeedback = null;
+    const [h, m] = simTime.split(':').map(Number);
+    const evaluation = await evaluateNotificationPolicy(
+      simCategory,
+      Number.isFinite(h) ? h : 23,
+      Number.isFinite(m) ? m : 0,
+      simDnd,
+      i18n.locale,
+    );
+    simResult = evaluation;
+    if (!evaluation.allowed) {
+      osFeedback = t('notif.osHeld', { reason: evaluation.reason });
+      return;
+    }
+    const dispatched = await sendOsNotification(evaluation.title, evaluation.body);
+    if (dispatched.denied) {
+      osFeedback = t('notif.osDenied');
+    } else {
+      osFeedback = t('notif.osSent', { title: evaluation.title });
+    }
   }
 
   const baselineBadge = $derived.by(() => {
@@ -249,9 +276,12 @@
         <input type="checkbox" bind:checked={simDnd} />
         <span>{t('notif.simDnd')}</span>
       </label>
-      <div>
+      <div class="mv-button-row">
         <button type="button" class="mv-btn mv-btn--primary mv-touch-target" onclick={runSimulation}>
           {t('notif.simEvaluate')}
+        </button>
+        <button type="button" class="mv-btn mv-touch-target" onclick={sendTestOsNotification}>
+          {t('notif.simSendOs')}
         </button>
       </div>
       {#if simResult}
@@ -260,6 +290,9 @@
           {#if simResult.bypassesDnd} {t('notif.simOverrideActive')}{/if}: {simResult.reason} —
           <em>“{simResult.body}”</em> (<code>{simResult.deepLink}</code>)
         </ds-alert>
+      {/if}
+      {#if osFeedback}
+        <ds-alert type="info" live>{osFeedback}</ds-alert>
       {/if}
     </section>
   {/if}

@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use audio::NativeAudioRecorder;
 use mv_core::{
     AudioBuffer, CloudSerClient, CloudSyncClient, EncryptedStore, KeyProvider, OsKeyProvider,
-    VaultKeys, process_audio_with_preference,
+    VaultKeys, process_audio_with_preference_localized,
 };
 use mv_shared::{
     AppBootstrapState, AppError, CachedPatternSummary, CheckInRecord, CheckInSubmissionResult,
@@ -192,6 +192,20 @@ fn verify_pin_auth(
 }
 
 #[tauri::command]
+fn complete_biometric_unlock(
+    app: AppHandle,
+    state: State<'_, AppSessionState>,
+) -> Result<bool, AppError> {
+    let (store, _) = open_store(&app, &state)?;
+    let boot = store.bootstrap_state(false)?;
+    if !boot.has_profile {
+        return Ok(false);
+    }
+    set_session_authenticated(&state, true)?;
+    Ok(true)
+}
+
+#[tauri::command]
 fn lock_session(state: State<'_, AppSessionState>) -> Result<(), AppError> {
     let _ = state.recorder.cancel();
     if let Ok(mut slot) = state.pending_audio.lock() {
@@ -329,12 +343,14 @@ fn discard_pending_audio(state: State<'_, AppSessionState>) -> Result<(), AppErr
 async fn stop_and_analyze_native_recording(
     app: AppHandle,
     state: State<'_, AppSessionState>,
+    locale: Option<String>,
 ) -> Result<CheckInSubmissionResult, AppError> {
     let audio = state.recorder.stop()?;
     let (store, _) = open_store(&app, &state)?;
     let cloud = resolve_cloud_client(&store);
+    let loc = locale.as_deref().unwrap_or("en");
 
-    match process_audio_with_preference(&store, &audio, cloud.as_ref(), false).await {
+    match process_audio_with_preference_localized(&store, &audio, cloud.as_ref(), false, loc).await {
         Ok(result) => {
             drop(audio); // Immediately zeroize RAM buffer on success (NFR10)
             let _ = publish_widget_snapshot(&app, &store);
@@ -356,12 +372,14 @@ async fn analyze_pcm_check_in(
     samples: Vec<f64>,
     sample_rate: u32,
     duration_ms: u32,
+    locale: Option<String>,
 ) -> Result<CheckInSubmissionResult, AppError> {
     let audio = AudioBuffer::new(samples, sample_rate as usize, duration_ms)?;
     let (store, _) = open_store(&app, &state)?;
     let cloud = resolve_cloud_client(&store);
+    let loc = locale.as_deref().unwrap_or("en");
 
-    match process_audio_with_preference(&store, &audio, cloud.as_ref(), false).await {
+    match process_audio_with_preference_localized(&store, &audio, cloud.as_ref(), false, loc).await {
         Ok(result) => {
             drop(audio);
             let _ = publish_widget_snapshot(&app, &store);
@@ -380,12 +398,22 @@ async fn retry_pending_check_in(
     app: AppHandle,
     state: State<'_, AppSessionState>,
     use_edge_fallback: bool,
+    locale: Option<String>,
 ) -> Result<CheckInSubmissionResult, AppError> {
     let audio = take_pending_audio(&state)?;
     let (store, _) = open_store(&app, &state)?;
     let cloud = resolve_cloud_client(&store);
+    let loc = locale.as_deref().unwrap_or("en");
 
-    match process_audio_with_preference(&store, &audio, cloud.as_ref(), use_edge_fallback).await {
+    match process_audio_with_preference_localized(
+        &store,
+        &audio,
+        cloud.as_ref(),
+        use_edge_fallback,
+        loc,
+    )
+    .await
+    {
         Ok(result) => {
             drop(audio); // Immediately zeroize RAM buffer
             let _ = publish_widget_snapshot(&app, &store);
@@ -406,13 +434,15 @@ async fn perform_check_in(
     app: AppHandle,
     state: State<'_, AppSessionState>,
     duration_ms: u32,
+    locale: Option<String>,
 ) -> Result<CheckInSubmissionResult, AppError> {
     let demo_samples = mv_core::synthesize_demo_voice_pcm(16_000, duration_ms.max(1000), 185.0);
     let audio = AudioBuffer::new(demo_samples, 16_000, duration_ms.max(1000))?;
     let (store, _) = open_store(&app, &state)?;
     let cloud = resolve_cloud_client(&store);
+    let loc = locale.as_deref().unwrap_or("en");
 
-    match process_audio_with_preference(&store, &audio, cloud.as_ref(), false).await {
+    match process_audio_with_preference_localized(&store, &audio, cloud.as_ref(), false, loc).await {
         Ok(result) => {
             drop(audio);
             let _ = publish_widget_snapshot(&app, &store);
@@ -534,11 +564,16 @@ fn get_pattern_intelligence(
     app: AppHandle,
     state: State<'_, AppSessionState>,
     days: Option<u32>,
+    locale: Option<String>,
 ) -> Result<PatternIntelligenceReport, AppError> {
     let period = days.unwrap_or(30);
     let (store, _) = open_store(&app, &state)?;
     let records = store.check_ins_within_days(period)?;
-    Ok(mv_core::analyze_pattern_intelligence(&records, period))
+    Ok(mv_core::analyze_pattern_intelligence_localized(
+        &records,
+        period,
+        locale.as_deref().unwrap_or("en"),
+    ))
 }
 
 #[tauri::command]
@@ -556,13 +591,20 @@ fn set_tone_preference(
 fn get_crisis_assessment(
     app: AppHandle,
     state: State<'_, AppSessionState>,
+    locale: Option<String>,
 ) -> Result<CrisisAssessment, AppError> {
     let (store, keys) = open_store(&app, &state)?;
     let recent = store.recent_check_ins(7)?;
     let contacts = store.get_trusted_contacts(&keys.trusted_circle_key).unwrap_or_default();
     let tone_pref = store.get_tone_preference()?;
     let followup_due = store.has_pending_post_crisis_followup()?;
-    Ok(mv_core::assess_crisis_state(&recent, &contacts, tone_pref, followup_due))
+    Ok(mv_core::assess_crisis_state_localized(
+        &recent,
+        &contacts,
+        tone_pref,
+        followup_due,
+        locale.as_deref().unwrap_or("en"),
+    ))
 }
 
 #[tauri::command]
@@ -633,8 +675,11 @@ async fn notify_trusted_circle(
 }
 
 #[tauri::command]
-fn get_professional_resources(region: Option<String>) -> Vec<ProfessionalResource> {
-    mv_core::professional_resources(region.as_deref())
+fn get_professional_resources(
+    region: Option<String>,
+    locale: Option<String>,
+) -> Vec<ProfessionalResource> {
+    mv_core::professional_resources_localized(region.as_deref(), locale.as_deref().unwrap_or("en"))
 }
 
 #[tauri::command]
@@ -734,11 +779,12 @@ fn evaluate_notification_policy(
     local_hour: u8,
     local_minute: u8,
     system_dnd_active: bool,
+    locale: Option<String>,
 ) -> Result<NotificationEvaluation, AppError> {
     let (store, _) = open_store(&app, &state)?;
     let settings = store.get_notification_settings()?;
     let sent_today = store.non_crisis_notifications_sent_today()?;
-    Ok(mv_core::evaluate_notification(
+    Ok(mv_core::evaluate_notification_localized(
         &settings,
         category,
         local_hour,
@@ -746,6 +792,7 @@ fn evaluate_notification_policy(
         system_dnd_active,
         sent_today,
         None,
+        locale.as_deref().unwrap_or("en"),
     ))
 }
 
@@ -835,9 +882,18 @@ fn setup_desktop_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    #[allow(unused_mut)]
+    let mut builder = tauri::Builder::default()
         .manage(AppSessionState::default())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init());
+
+    #[cfg(mobile)]
+    {
+        builder = builder.plugin(tauri_plugin_biometric::init());
+    }
+
+    builder
         .setup(|_app| {
             #[cfg(desktop)]
             if let Err(err) = setup_desktop_tray(_app) {
@@ -850,6 +906,7 @@ pub fn run() {
             setup_pin_auth,
             setup_biometric_auth,
             verify_pin_auth,
+            complete_biometric_unlock,
             lock_session,
             complete_onboarding,
             save_biometric_consent,
