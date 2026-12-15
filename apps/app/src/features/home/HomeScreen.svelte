@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { emotionLabel, i18n, t } from '../../lib/i18n/index.svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import {
@@ -17,16 +16,16 @@
   let safetyAckMessage = $state<string | null>(null);
   let imOkayDismissed = $state(false);
 
-  async function loadAssessment() {
+  async function loadAssessment(locale: 'en' | 'fr' = i18n.locale) {
     try {
-      assessment = await getCrisisAssessment();
+      assessment = await getCrisisAssessment(locale);
     } catch {
       assessment = null;
     }
   }
 
-  onMount(() => {
-    loadAssessment();
+  $effect(() => {
+    void loadAssessment(i18n.locale);
   });
 
   async function verifyVault() {

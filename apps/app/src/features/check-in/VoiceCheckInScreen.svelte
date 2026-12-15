@@ -119,16 +119,17 @@
     try {
       let result: CheckInSubmissionResult;
       if (captureMode === 'native') {
-        result = await stopAndAnalyzeNativeRecording();
+        result = await stopAndAnalyzeNativeRecording(i18n.locale);
       } else if (captureMode === 'web') {
         const captured = await webMic.stop();
         result = await analyzePcmCheckIn(
           captured.samples,
           captured.sampleRate,
           captured.durationMs,
+          i18n.locale,
         );
       } else {
-        result = await performCheckIn(Math.max(1000, elapsedMs));
+        result = await performCheckIn(Math.max(1000, elapsedMs), i18n.locale);
       }
       await applyResult(result);
     } catch (err) {
@@ -145,7 +146,7 @@
     phase = 'processing';
     error = '';
     try {
-      const result = await retryPendingCheckIn(false);
+      const result = await retryPendingCheckIn(false, i18n.locale);
       await applyResult(result);
     } catch (err) {
       if (isCloudNetworkError(err)) {
@@ -161,7 +162,7 @@
     phase = 'processing';
     error = '';
     try {
-      const result = await retryPendingCheckIn(true);
+      const result = await retryPendingCheckIn(true, i18n.locale);
       await applyResult(result);
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);

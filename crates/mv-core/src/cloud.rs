@@ -11,7 +11,7 @@ use reqwest::Client;
 use crate::audio::{AudioBuffer, TARGET_SAMPLE_RATE, encode_pcm_i16_le, wipe_audio_bytes};
 use crate::db::EncryptedStore;
 use crate::emotion::{
-    EmotionDetectionResult, build_check_in_record, calculate_baseline,
+    EmotionDetectionResult, build_check_in_record_localized, calculate_baseline,
 };
 
 /// Default Cloud SER request timeout (Story 2.3: 3s target, 4s client timeout).
@@ -89,14 +89,25 @@ impl CloudSerClient {
     }
 }
 
-/// Processes an in-RAM [`AudioBuffer`] using the user's consented preference (Edge or Cloud).
-/// Unlike the legacy Flutter implementation, this does NOT delete/lose the audio buffer on a Cloud
-/// failure — the caller retains the RAM buffer (up to 55s TTL) for immediate Retry or Edge Fallback!
+/// Processes an in-RAM [`AudioBuffer`] using the user's consented preference (English default).
 pub async fn process_audio_with_preference(
     store: &EncryptedStore,
     audio: &AudioBuffer,
     cloud_client: Option<&CloudSerClient>,
     force_edge_fallback: bool,
+) -> Result<CheckInSubmissionResult, AppError> {
+    process_audio_with_preference_localized(store, audio, cloud_client, force_edge_fallback, "en")
+        .await
+}
+
+/// Processes an in-RAM [`AudioBuffer`] with localized (`"fr"` / `"en"`) Quiet Coach phrasing.
+/// Retains the RAM buffer on Cloud failure for immediate Retry or zero-loss Edge Fallback.
+pub async fn process_audio_with_preference_localized(
+    store: &EncryptedStore,
+    audio: &AudioBuffer,
+    cloud_client: Option<&CloudSerClient>,
+    force_edge_fallback: bool,
+    locale: &str,
 ) -> Result<CheckInSubmissionResult, AppError> {
     let consent = store.latest_consent()?.ok_or_else(|| {
         AppError::ConsentRequired(
@@ -115,10 +126,11 @@ pub async fn process_audio_with_preference(
             confidence: cloud_result.confidence,
             all_emotions: cloud_result.all_emotions,
         };
-        let record = build_check_in_record(
+        let record = build_check_in_record_localized(
             &detection,
             ProcessingPreference::Cloud,
             audio.duration_ms(),
+            locale,
         );
         let saved = store.insert_check_in(&record)?;
         let recent = store.recent_check_ins(7)?;
@@ -132,11 +144,12 @@ pub async fn process_audio_with_preference(
     }
 
     let resampled = audio.to_target_sample_rate();
-    let mut result = crate::perform_edge_check_in(
+    let mut result = crate::perform_edge_check_in_localized(
         store,
         Some(&resampled),
         TARGET_SAMPLE_RATE,
         audio.duration_ms(),
+        locale,
     )?;
     result.used_edge_fallback = force_edge_fallback;
     Ok(result)

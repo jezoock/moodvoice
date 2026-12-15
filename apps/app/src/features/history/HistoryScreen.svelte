@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import {
     emotionLabel,
     i18n,
@@ -22,18 +21,17 @@
   let expandedUuid = $state<string | null>(null);
   let breathingNotice = $state<string | null>(null);
 
-  async function load(days: 7 | 30) {
-    periodDays = days;
+  async function load(days: 7 | 30, locale: 'en' | 'fr') {
     const [hist, intel] = await Promise.all([
       getCheckInHistory(days),
-      getPatternIntelligence(days),
+      getPatternIntelligence(days, locale),
     ]);
     records = hist;
     intelligence = intel;
   }
 
-  onMount(() => {
-    load(30);
+  $effect(() => {
+    void load(periodDays, i18n.locale);
   });
 
   function formatDate(iso: string): string {
@@ -104,7 +102,7 @@
           type="button"
           class="mv-btn mv-touch-target"
           class:mv-btn--active={periodDays === 7}
-          onclick={() => load(7)}
+          onclick={() => (periodDays = 7)}
         >
           {t('history.days7')}
         </button>
@@ -112,7 +110,7 @@
           type="button"
           class="mv-btn mv-touch-target"
           class:mv-btn--active={periodDays === 30}
-          onclick={() => load(30)}
+          onclick={() => (periodDays = 30)}
         >
           {t('history.days30')}
         </button>
