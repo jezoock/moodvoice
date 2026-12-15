@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod providers;
 pub mod rate_limit;
 pub mod store;
 
@@ -17,8 +18,8 @@ use mv_core::emotion::{EmotionDetector, TractEmotionDetector, extract_secondary_
 use mv_core::mfcc::{MfccConfig, MfccExtractor};
 use mv_shared::{
     AppError, AuthTokensResponse, CloudAnalyzeRequest, CloudEmotionResult, CrisisAuditEntry,
-    CrisisHotline, EmotionalIntensity, LoginRequest, ProcessingPreference, PushTokenRegistration,
-    RefreshTokenRequest, RegisterRequest, SyncPushRequest, SyncResponse,
+    CrisisHotline, EmotionalIntensity, LoginRequest, NotificationCategory, ProcessingPreference,
+    PushTokenRegistration, RefreshTokenRequest, RegisterRequest, SyncPushRequest, SyncResponse,
     TrustedCircleAlertRequest, TrustedCircleAlertResult,
 };
 use serde::{Deserialize, Serialize};
@@ -30,6 +31,9 @@ use crate::auth::{
     JwtClaims, JwtConfig, generate_refresh_token, hash_password, hash_refresh_token,
     normalize_email, verify_password,
 };
+use crate::providers::{
+    PushConfig, PushDispatchRequest, PushDispatchSummary, PushDispatcher, SmsConfig, SmsDispatcher,
+};
 use crate::rate_limit::RateLimiter;
 use crate::store::{ApiRepository, InMemoryRepository, PgRepository};
 
@@ -40,6 +44,8 @@ pub struct ApiState {
     jwt: JwtConfig,
     auth_limiter: RateLimiter,
     ser_limiter: RateLimiter,
+    sms_dispatcher: SmsDispatcher,
+    push_dispatcher: PushDispatcher,
     require_auth_for_ser: bool,
 }
 
@@ -52,6 +58,8 @@ impl ApiState {
             jwt: JwtConfig::from_env(),
             auth_limiter: RateLimiter::new(30, Duration::from_secs(60)),
             ser_limiter: RateLimiter::new(60, Duration::from_secs(60)),
+            sms_dispatcher: SmsDispatcher::new(SmsConfig::default()),
+            push_dispatcher: PushDispatcher::new(PushConfig::default()),
             require_auth_for_ser: false,
         })
     }
@@ -80,6 +88,8 @@ impl ApiState {
             jwt: JwtConfig::from_env(),
             auth_limiter: RateLimiter::new(30, Duration::from_secs(60)),
             ser_limiter: RateLimiter::new(60, Duration::from_secs(60)),
+            sms_dispatcher: SmsDispatcher::from_env(),
+            push_dispatcher: PushDispatcher::from_env(),
             require_auth_for_ser,
         })
     }
@@ -92,6 +102,16 @@ impl ApiState {
     pub fn with_rate_limits(mut self, auth_max: usize, ser_max: usize) -> Self {
         self.auth_limiter = RateLimiter::new(auth_max, Duration::from_secs(60));
         self.ser_limiter = RateLimiter::new(ser_max, Duration::from_secs(60));
+        self
+    }
+
+    pub fn with_sms_config(mut self, config: SmsConfig) -> Self {
+        self.sms_dispatcher = SmsDispatcher::new(config);
+        self
+    }
+
+    pub fn with_push_config(mut self, config: PushConfig) -> Self {
+        self.push_dispatcher = PushDispatcher::new(config);
         self
     }
 
@@ -156,6 +176,7 @@ struct HealthResponse {
     service: &'static str,
     version: &'static str,
     storage: &'static str,
+    ml_model: String,
 }
 
 #[derive(Deserialize)]
@@ -173,6 +194,7 @@ pub fn build_router(state: ApiState) -> Router {
         .route("/v1/sync", post(sync_data))
         .route("/v1/hotlines", get(get_hotlines))
         .route("/v1/devices/push-token", post(register_push_token))
+        .route("/v1/notifications/dispatch", post(dispatch_push_notification))
         .route("/v1/crisis/notify", post(notify_trusted_circle))
         .route("/v1/account", delete(delete_account))
         .route("/v1/check-ins/analyze", post(analyze_voice))
@@ -187,6 +209,7 @@ async fn health(State(state): State<ApiState>) -> Json<HealthResponse> {
         service: "moodvoice-api",
         version: env!("CARGO_PKG_VERSION"),
         storage: state.backend_name(),
+        ml_model: state.detector.model_source().to_string(),
     })
 }
 
@@ -395,10 +418,35 @@ async fn register_push_token(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Dispatches remote Quiet Coach or Crisis Safety push notifications to all registered devices
+/// for the authenticated user via APNs HTTP/2 (iOS Critical Alerts) and FCM HTTP v1 (Android).
+async fn dispatch_push_notification(
+    State(state): State<ApiState>,
+    AuthUser(claims): AuthUser,
+    Json(payload): Json<PushDispatchRequest>,
+) -> ApiResult<PushDispatchSummary> {
+    if payload.title.trim().is_empty() || payload.body.trim().is_empty() {
+        return Err(map_error(AppError::Validation(
+            "Notification title and body are required".to_string(),
+        )));
+    }
+    let devices = state
+        .repo
+        .list_push_tokens(claims.sub)
+        .await
+        .map_err(map_error)?;
+    let summary = state
+        .push_dispatcher
+        .dispatch_to_devices(&devices, &payload)
+        .await;
+    Ok(Json(summary))
+}
+
 /// Redundant Trusted Circle crisis notification dispatcher (Story 4.6).
-/// Routes alerts via configured primary SMS gateway (Twilio) with MessageBird failover,
-/// requiring explicit user confirmation and returning an audit receipt.
+/// Routes alerts via real Twilio REST API with automatic MessageBird HTTP failover,
+/// and also triggers a high-priority Critical Alert push to the user's own registered devices.
 async fn notify_trusted_circle(
+    State(state): State<ApiState>,
     AuthUser(claims): AuthUser,
     Json(payload): Json<TrustedCircleAlertRequest>,
 ) -> ApiResult<TrustedCircleAlertResult> {
@@ -413,35 +461,65 @@ async fn notify_trusted_circle(
         )));
     }
 
-    let mut channels = Vec::new();
-    if std::env::var("TWILIO_ACCOUNT_SID").is_ok() {
-        channels.push("twilio_sms".to_string());
-    } else if std::env::var("MESSAGEBIRD_API_KEY").is_ok() {
-        channels.push("messagebird_sms".to_string());
-    } else {
-        channels.push("sms_gateway_sandbox".to_string());
+    let sms_outcome = state
+        .sms_dispatcher
+        .send_crisis_alerts(&payload.contacts, &payload.message)
+        .await;
+
+    let mut channels = sms_outcome.delivered_channels;
+
+    // Also push a Crisis Safety confirmation to the user's registered devices if any exist
+    if let Ok(devices) = state.repo.list_push_tokens(claims.sub).await
+        && !devices.is_empty()
+    {
+        let push_summary = state
+            .push_dispatcher
+            .dispatch_to_devices(
+                &devices,
+                &PushDispatchRequest {
+                    category: NotificationCategory::CrisisCheckIn,
+                    title: "Trusted Circle Alerted".to_string(),
+                    body: "Your support alert was sent. Crisis hotlines remain one tap away."
+                        .to_string(),
+                    deep_link: "moodvoice://crisis".to_string(),
+                },
+            )
+            .await;
+        for ch in push_summary.channels {
+            if !channels.contains(&ch) {
+                channels.push(ch);
+            }
+        }
     }
 
-    let sent_count = payload.contacts.len() as u32;
     tracing::warn!(
         user_id = %claims.sub,
         severity = payload.severity.as_str(),
-        sent_count,
+        sent_count = sms_outcome.sent_count,
+        failed_count = sms_outcome.failed_count,
+        fallback_manual_sms = sms_outcome.fallback_manual_sms,
         "Trusted Circle crisis alert dispatched"
     );
 
+    let details = if sms_outcome.fallback_manual_sms && sms_outcome.sent_count == 0 {
+        "All configured SMS gateways failed — manual 1-tap SMS fallback signaled.".to_string()
+    } else {
+        format!(
+            "Dispatched alert to {} contact(s) via {}",
+            sms_outcome.sent_count,
+            channels.join(", ")
+        )
+    };
+
     Ok(Json(TrustedCircleAlertResult {
-        sent_count,
-        delivered_channels: channels.clone(),
-        fallback_manual_sms: false,
+        sent_count: sms_outcome.sent_count,
+        delivered_channels: channels,
+        fallback_manual_sms: sms_outcome.fallback_manual_sms,
         audit_entry: CrisisAuditEntry {
             id: 0,
             event_type: "trusted_circle_notified".to_string(),
             severity: payload.severity,
-            details: format!(
-                "Dispatched alert to {sent_count} contact(s) via {}",
-                channels.join(", ")
-            ),
+            details,
             timestamp: Utc::now(),
         },
     }))
@@ -987,5 +1065,340 @@ mod tests {
         assert!(login_err.is_err());
 
         server_handle.abort();
+    }
+
+    #[tokio::test]
+    async fn twilio_primary_and_messagebird_failover_sms_dispatch() {
+        use crate::providers::{MessageBirdConfig, SmsConfig, SmsDispatcher, TwilioConfig};
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use tokio::sync::Mutex;
+
+        let twilio_should_fail = Arc::new(AtomicBool::new(false));
+        let mb_should_fail = Arc::new(AtomicBool::new(false));
+        let twilio_hits: Arc<Mutex<Vec<(String, String)>>> = Arc::new(Mutex::new(Vec::new()));
+        let mb_hits: Arc<Mutex<Vec<(String, serde_json::Value)>>> =
+            Arc::new(Mutex::new(Vec::new()));
+
+        let t_fail = twilio_should_fail.clone();
+        let t_hits = twilio_hits.clone();
+        let twilio_mock = Router::new().route(
+            "/2010-04-01/Accounts/AC_TEST_123/Messages.json",
+            post(move |headers: HeaderMap, body: String| {
+                let fail = t_fail.clone();
+                let hits = t_hits.clone();
+                async move {
+                    let auth = headers
+                        .get(header::AUTHORIZATION)
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or("")
+                        .to_string();
+                    hits.lock().await.push((auth, body));
+                    if fail.load(Ordering::SeqCst) {
+                        StatusCode::SERVICE_UNAVAILABLE
+                    } else {
+                        StatusCode::CREATED
+                    }
+                }
+            }),
+        );
+
+        let m_fail = mb_should_fail.clone();
+        let m_hits = mb_hits.clone();
+        let mb_mock = Router::new().route(
+            "/messages",
+            post(move |headers: HeaderMap, Json(payload): Json<serde_json::Value>| {
+                let fail = m_fail.clone();
+                let hits = m_hits.clone();
+                async move {
+                    let auth = headers
+                        .get(header::AUTHORIZATION)
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or("")
+                        .to_string();
+                    hits.lock().await.push((auth, payload));
+                    if fail.load(Ordering::SeqCst) {
+                        StatusCode::INTERNAL_SERVER_ERROR
+                    } else {
+                        StatusCode::CREATED
+                    }
+                }
+            }),
+        );
+
+        let twilio_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let twilio_base = format!("http://{}", twilio_listener.local_addr().unwrap());
+        let twilio_handle = tokio::spawn(async move {
+            axum::serve(twilio_listener, twilio_mock).await.unwrap();
+        });
+
+        let mb_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mb_base = format!("http://{}", mb_listener.local_addr().unwrap());
+        let mb_handle = tokio::spawn(async move {
+            axum::serve(mb_listener, mb_mock).await.unwrap();
+        });
+
+        let dispatcher = SmsDispatcher::new(SmsConfig {
+            twilio: Some(TwilioConfig {
+                account_sid: "AC_TEST_123".to_string(),
+                auth_token: "secret_tok".to_string(),
+                from_number: "+33100000000".to_string(),
+                api_base: twilio_base,
+            }),
+            messagebird: Some(MessageBirdConfig {
+                api_key: "mb_live_key".to_string(),
+                originator: "MoodVoice".to_string(),
+                api_base: mb_base,
+            }),
+        });
+
+        let contacts = vec![mv_shared::TrustedContact {
+            id: Uuid::new_v4(),
+            name: "Maya".to_string(),
+            phone: "+33 6 12 34 56 78".to_string(),
+            relationship: "Sister".to_string(),
+            notification_tier: "crisis_only".to_string(),
+        }];
+
+        // 1. Primary Twilio succeeds
+        let ok_res = dispatcher
+            .send_crisis_alerts(&contacts, "Need support now")
+            .await;
+        assert_eq!(ok_res.sent_count, 1);
+        assert_eq!(ok_res.delivered_channels, vec!["twilio_sms"]);
+        assert!(!ok_res.fallback_manual_sms);
+        {
+            let recorded = twilio_hits.lock().await;
+            assert_eq!(recorded.len(), 1);
+            assert!(recorded[0].0.starts_with("Basic "));
+            assert!(recorded[0].1.contains("To=%2B33612345678"));
+            assert!(recorded[0].1.contains("Need+support+now"));
+        }
+
+        // 2. Twilio 503 -> automatic MessageBird failover succeeds
+        twilio_should_fail.store(true, Ordering::SeqCst);
+        let failover_res = dispatcher
+            .send_crisis_alerts(&contacts, "Failover alert")
+            .await;
+        assert_eq!(failover_res.sent_count, 1);
+        assert_eq!(failover_res.delivered_channels, vec!["messagebird_sms"]);
+        assert!(!failover_res.fallback_manual_sms);
+        {
+            let recorded = mb_hits.lock().await;
+            assert_eq!(recorded.len(), 1);
+            assert_eq!(recorded[0].0, "AccessKey mb_live_key");
+            assert_eq!(recorded[0].1["originator"], "MoodVoice");
+            assert_eq!(recorded[0].1["recipients"][0], "+33612345678");
+            assert_eq!(recorded[0].1["body"], "Failover alert");
+        }
+
+        // 3. Both gateways failing -> signals manual 1-tap SMS fallback
+        mb_should_fail.store(true, Ordering::SeqCst);
+        let both_down = dispatcher
+            .send_crisis_alerts(&contacts, "Emergency")
+            .await;
+        assert_eq!(both_down.sent_count, 0);
+        assert_eq!(both_down.failed_count, 1);
+        assert!(both_down.fallback_manual_sms);
+
+        twilio_handle.abort();
+        mb_handle.abort();
+    }
+
+    #[tokio::test]
+    async fn apns_critical_alert_and_fcm_v1_high_priority_push_dispatch() {
+        use crate::providers::{ApnsConfig, FcmConfig, PushConfig};
+        use tokio::sync::Mutex;
+
+        let apns_hits: Arc<Mutex<Vec<(String, String, serde_json::Value)>>> =
+            Arc::new(Mutex::new(Vec::new()));
+        let fcm_hits: Arc<Mutex<Vec<(String, serde_json::Value)>>> =
+            Arc::new(Mutex::new(Vec::new()));
+
+        let a_hits = apns_hits.clone();
+        let apns_mock = Router::new().route(
+            "/3/device/{token}",
+            post(move |headers: HeaderMap, Json(payload): Json<serde_json::Value>| {
+                let hits = a_hits.clone();
+                async move {
+                    let topic = headers
+                        .get("apns-topic")
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or("")
+                        .to_string();
+                    let prio = headers
+                        .get("apns-priority")
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or("")
+                        .to_string();
+                    hits.lock().await.push((topic, prio, payload));
+                    StatusCode::OK
+                }
+            }),
+        );
+
+        let f_hits = fcm_hits.clone();
+        let fcm_mock = Router::new().route(
+            "/v1/projects/mv-prod/messages:send",
+            post(move |headers: HeaderMap, Json(payload): Json<serde_json::Value>| {
+                let hits = f_hits.clone();
+                async move {
+                    let auth = headers
+                        .get(header::AUTHORIZATION)
+                        .and_then(|v| v.to_str().ok())
+                        .unwrap_or("")
+                        .to_string();
+                    hits.lock().await.push((auth, payload));
+                    StatusCode::OK
+                }
+            }),
+        );
+
+        let apns_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let apns_base = format!("http://{}", apns_listener.local_addr().unwrap());
+        let apns_handle = tokio::spawn(async move {
+            axum::serve(apns_listener, apns_mock).await.unwrap();
+        });
+
+        let fcm_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let fcm_base = format!("http://{}", fcm_listener.local_addr().unwrap());
+        let fcm_handle = tokio::spawn(async move {
+            axum::serve(fcm_listener, fcm_mock).await.unwrap();
+        });
+
+        let state = ApiState::new()
+            .expect("state")
+            .with_push_config(PushConfig {
+                fcm: Some(FcmConfig {
+                    project_id: "mv-prod".to_string(),
+                    access_token: "ya29.test-fcm".to_string(),
+                    api_base: fcm_base,
+                }),
+                apns: Some(ApnsConfig {
+                    bundle_id: "com.moodvoice.app".to_string(),
+                    bearer_token: Some("apns-jwt-demo".to_string()),
+                    key_pem: None,
+                    key_id: None,
+                    team_id: None,
+                    api_base: apns_base,
+                }),
+            });
+
+        let api_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let api_base = format!("http://{}", api_listener.local_addr().unwrap());
+        let api_handle = tokio::spawn(async move {
+            axum::serve(api_listener, build_router(state)).await.unwrap();
+        });
+
+        let http = reqwest::Client::new();
+        let auth: AuthTokensResponse = http
+            .post(format!("{api_base}/v1/auth/register"))
+            .json(&RegisterRequest {
+                email: "push@moodvoice.app".to_string(),
+                password: "password-12345".to_string(),
+                device_name: "iPhone 16".to_string(),
+            })
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+
+        // Register both an iOS (Critical Alerts enabled) and an Android device
+        for reg in [
+            PushTokenRegistration {
+                platform: "ios".to_string(),
+                device_id: "iphone-16".to_string(),
+                token: "apns-device-token-1".to_string(),
+                critical_alerts_granted: true,
+            },
+            PushTokenRegistration {
+                platform: "android".to_string(),
+                device_id: "pixel-9".to_string(),
+                token: "fcm-device-token-2".to_string(),
+                critical_alerts_granted: true,
+            },
+        ] {
+            let r = http
+                .post(format!("{api_base}/v1/devices/push-token"))
+                .bearer_auth(&auth.access_token)
+                .json(&reg)
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(r.status(), StatusCode::NO_CONTENT);
+        }
+
+        // 1. Dispatch Crisis Check-In -> APNs Critical Alert (priority 10) + FCM HIGH priority
+        let crisis_summary: PushDispatchSummary = http
+            .post(format!("{api_base}/v1/notifications/dispatch"))
+            .bearer_auth(&auth.access_token)
+            .json(&PushDispatchRequest {
+                category: NotificationCategory::CrisisCheckIn,
+                title: "Gentle Check-In".to_string(),
+                body: "Are you okay right now?".to_string(),
+                deep_link: "moodvoice://crisis".to_string(),
+            })
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(crisis_summary.attempted, 2);
+        assert_eq!(crisis_summary.delivered, 2);
+        assert_eq!(crisis_summary.failed, 0);
+        assert!(crisis_summary.channels.contains(&"apns_critical".to_string()));
+        assert!(crisis_summary.channels.contains(&"fcm_high_priority".to_string()));
+
+        // 2. Dispatch Quiet Morning Reminder -> APNs passive (priority 5) + FCM NORMAL quiet channel
+        let quiet_summary: PushDispatchSummary = http
+            .post(format!("{api_base}/v1/notifications/dispatch"))
+            .bearer_auth(&auth.access_token)
+            .json(&PushDispatchRequest {
+                category: NotificationCategory::MorningReminder,
+                title: "Morning Readiness".to_string(),
+                body: "Ready for your check-in?".to_string(),
+                deep_link: "moodvoice://check-in".to_string(),
+            })
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(quiet_summary.delivered, 2);
+        assert!(quiet_summary.channels.contains(&"apns".to_string()));
+        assert!(quiet_summary.channels.contains(&"fcm".to_string()));
+
+        {
+            let a = apns_hits.lock().await;
+            assert_eq!(a.len(), 2);
+            assert_eq!(a[0].0, "com.moodvoice.app");
+            assert_eq!(a[0].1, "10");
+            assert_eq!(a[0].2["aps"]["interruption-level"], "critical");
+            assert_eq!(a[0].2["aps"]["sound"]["critical"], 1);
+            assert_eq!(a[1].1, "5");
+            assert_eq!(a[1].2["aps"]["interruption-level"], "passive");
+        }
+        {
+            let f = fcm_hits.lock().await;
+            assert_eq!(f.len(), 2);
+            assert_eq!(f[0].0, "Bearer ya29.test-fcm");
+            assert_eq!(f[0].1["message"]["android"]["priority"], "HIGH");
+            assert_eq!(
+                f[0].1["message"]["android"]["notification"]["channel_id"],
+                "moodvoice_crisis_override"
+            );
+            assert_eq!(f[1].1["message"]["android"]["priority"], "NORMAL");
+            assert_eq!(
+                f[1].1["message"]["android"]["notification"]["channel_id"],
+                "moodvoice_quiet_coach"
+            );
+        }
+
+        api_handle.abort();
+        apns_handle.abort();
+        fcm_handle.abort();
     }
 }

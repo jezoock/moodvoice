@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="MoodVoice emblem">
+  <defs>
+    <radialGradient id="mv-bg" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#173034" />
+      <stop offset="100%" stop-color="#0d191b" />
+    </radialGradient>
+    <radialGradient id="mv-orb" cx="45%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#e9f7f2" />
+      <stop offset="65%" stop-color="#a8d5c7" />
+      <stop offset="100%" stop-color="#5b9a8b" />
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#mv-bg)" />
+  <circle cx="32" cy="32" r="24" stroke="#5b9a8b" stroke-opacity="0.32" stroke-width="1.5" />
+  <circle cx="32" cy="32" r="18.5" stroke="#85bfb0" stroke-opacity="0.65" stroke-width="1.8" />
+  <circle cx="32" cy="32" r="13.5" stroke="#b6dfd3" stroke-opacity="0.45" stroke-width="1.4" />
+  <circle cx="32" cy="32" r="9" fill="url(#mv-orb)" />
+</svg>

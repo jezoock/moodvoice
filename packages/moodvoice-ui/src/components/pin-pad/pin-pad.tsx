@@ -1,4 +1,5 @@
 import { Component, Event, EventEmitter, Host, Prop, State, Watch, h } from '@stencil/core';
+import { UI_STRINGS, resolveLocale, type MvLocale } from '../../utils/i18n';
 
 /**
  * Light-DOM accessible numeric PIN pad for mobile touch (>=48px keys) and desktop keyboard entry.
@@ -14,7 +15,10 @@ export class MvPinPad {
   @Prop() length = 6;
 
   /** Optional heading/instruction label read by screen readers. */
-  @Prop() label = 'Enter your PIN';
+  @Prop() label = '';
+
+  /** UI locale ('en' | 'fr'). */
+  @Prop() locale: MvLocale = 'en';
 
   /** Optional error message displayed below the indicator dots. */
   @Prop() error = '';
@@ -77,6 +81,8 @@ export class MvPinPad {
   };
 
   render() {
+    const copy = UI_STRINGS[resolveLocale(this.locale)].pinPad;
+    const resolvedLabel = this.label || copy.defaultLabel;
     const slots = Array.from({ length: this.length }, (_, i) => i < this.digits.length);
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
@@ -85,16 +91,16 @@ export class MvPinPad {
         <div
           class="mv-pin-pad__container"
           role="group"
-          aria-label={this.label}
+          aria-label={resolvedLabel}
           tabIndex={0}
         >
-          <p class="mv-pin-pad__label">{this.label}</p>
+          <p class="mv-pin-pad__label">{resolvedLabel}</p>
 
           <div
             class="mv-pin-pad__dots"
             role="status"
             aria-live="polite"
-            aria-label={`${this.digits.length} of ${this.length} digits entered`}
+            aria-label={copy.statusAria(this.digits.length, this.length)}
           >
             {slots.map((filled, index) => (
               <span
@@ -122,7 +128,7 @@ export class MvPinPad {
                 type="button"
                 class="mv-pin-pad__key"
                 disabled={this.disabled}
-                aria-label={`Digit ${digit}`}
+                aria-label={copy.digitAria(digit)}
                 onClick={() => this.appendDigit(digit)}
               >
                 {digit}
@@ -133,17 +139,17 @@ export class MvPinPad {
               type="button"
               class="mv-pin-pad__key mv-pin-pad__key--secondary"
               disabled={this.disabled || this.digits.length === 0}
-              aria-label="Clear PIN"
+              aria-label={copy.clearAria}
               onClick={() => this.clearAll()}
             >
-              Clear
+              {copy.clear}
             </button>
 
             <button
               type="button"
               class="mv-pin-pad__key"
               disabled={this.disabled}
-              aria-label="Digit 0"
+              aria-label={copy.digitAria('0')}
               onClick={() => this.appendDigit('0')}
             >
               0
@@ -153,7 +159,7 @@ export class MvPinPad {
               type="button"
               class="mv-pin-pad__key mv-pin-pad__key--secondary"
               disabled={this.disabled || this.digits.length === 0}
-              aria-label="Delete last digit"
+              aria-label={copy.deleteAria}
               onClick={() => this.removeDigit()}
             >
               ⌫

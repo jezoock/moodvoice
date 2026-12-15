@@ -1,39 +1,30 @@
 import { Component, Event, EventEmitter, Host, Prop, State, h } from '@stencil/core';
+import { UI_STRINGS, resolveLocale, type MvLocale } from '../../utils/i18n';
 
 export type BreathingPattern = 'box' | '4-7-8' | 'calm';
 export type BreathingPhase = 'ready' | 'inhale' | 'hold' | 'exhale' | 'rest';
 
 interface PhaseStep {
   phase: BreathingPhase;
-  label: string;
   seconds: number;
 }
 
-const PATTERNS: Record<BreathingPattern, { title: string; steps: PhaseStep[] }> = {
-  box: {
-    title: 'Box Breathing (4-4-4-4)',
-    steps: [
-      { phase: 'inhale', label: 'Breathe in', seconds: 4 },
-      { phase: 'hold', label: 'Hold gently', seconds: 4 },
-      { phase: 'exhale', label: 'Breathe out', seconds: 4 },
-      { phase: 'rest', label: 'Rest', seconds: 4 },
-    ],
-  },
-  '4-7-8': {
-    title: 'Calming 4-7-8',
-    steps: [
-      { phase: 'inhale', label: 'Breathe in', seconds: 4 },
-      { phase: 'hold', label: 'Hold softly', seconds: 7 },
-      { phase: 'exhale', label: 'Slow exhale', seconds: 8 },
-    ],
-  },
-  calm: {
-    title: 'Gentle Coherent (4-6)',
-    steps: [
-      { phase: 'inhale', label: 'Breathe in', seconds: 4 },
-      { phase: 'exhale', label: 'Long exhale', seconds: 6 },
-    ],
-  },
+const PATTERN_STEPS: Record<BreathingPattern, PhaseStep[]> = {
+  box: [
+    { phase: 'inhale', seconds: 4 },
+    { phase: 'hold', seconds: 4 },
+    { phase: 'exhale', seconds: 4 },
+    { phase: 'rest', seconds: 4 },
+  ],
+  '4-7-8': [
+    { phase: 'inhale', seconds: 4 },
+    { phase: 'hold', seconds: 7 },
+    { phase: 'exhale', seconds: 8 },
+  ],
+  calm: [
+    { phase: 'inhale', seconds: 4 },
+    { phase: 'exhale', seconds: 6 },
+  ],
 };
 
 /**
@@ -52,6 +43,9 @@ export class MvBreathingPacer {
 
   /** Target number of cycles before pausing gently. */
   @Prop() targetCycles = 4;
+
+  /** UI locale ('en' | 'fr'). */
+  @Prop() locale: MvLocale = 'en';
 
   /** Emitted on each phase change to trigger subtle haptics (Story 3.8). */
   @Event() breathingPhase!: EventEmitter<{ phase: BreathingPhase; seconds: number; cycle: number }>;
@@ -77,12 +71,12 @@ export class MvBreathingPacer {
     }
   }
 
-  private get config() {
-    return PATTERNS[this.pattern] ?? PATTERNS.calm;
+  private get steps(): PhaseStep[] {
+    return PATTERN_STEPS[this.pattern] ?? PATTERN_STEPS.calm;
   }
 
   private get currentStep(): PhaseStep {
-    return this.config.steps[this.stepIndex] ?? this.config.steps[0];
+    return this.steps[this.stepIndex] ?? this.steps[0];
   }
 
   private start = () => {
@@ -90,7 +84,7 @@ export class MvBreathingPacer {
     this.running = true;
     this.stepIndex = 0;
     this.completedCycles = 0;
-    const first = this.config.steps[0];
+    const first = this.steps[0];
     this.secondsLeft = first.seconds;
     this.breathingPhase.emit({ phase: first.phase, seconds: first.seconds, cycle: 1 });
 
@@ -101,7 +95,7 @@ export class MvBreathingPacer {
       }
 
       const nextIndex = this.stepIndex + 1;
-      if (nextIndex >= this.config.steps.length) {
+      if (nextIndex >= this.steps.length) {
         const nextCompleted = this.completedCycles + 1;
         this.completedCycles = nextCompleted;
         if (nextCompleted >= this.targetCycles) {
@@ -128,22 +122,35 @@ export class MvBreathingPacer {
     this.clearTimer();
     this.running = false;
     this.stepIndex = 0;
-    this.secondsLeft = this.config.steps[0].seconds;
+    this.secondsLeft = this.steps[0].seconds;
   };
 
   private selectPattern(next: BreathingPattern) {
     this.stop();
     this.pattern = next;
-    this.secondsLeft = PATTERNS[next].steps[0].seconds;
+    this.secondsLeft = PATTERN_STEPS[next][0].seconds;
+  }
+
+  private phaseCue(phase: BreathingPhase): string {
+    const copy = UI_STRINGS[resolveLocale(this.locale)].breathingPacer;
+    if (phase === 'ready') return copy.ready;
+    const pat = copy.patterns[this.pattern] ?? copy.patterns.calm;
+    if (phase === 'inhale') return pat.inhale;
+    if (phase === 'exhale') return pat.exhale;
+    if (phase === 'hold' && 'hold' in pat) return pat.hold;
+    if (phase === 'rest' && 'rest' in pat) return pat.rest;
+    return copy.ready;
   }
 
   render() {
+    const copy = UI_STRINGS[resolveLocale(this.locale)].breathingPacer;
     const phase: BreathingPhase = this.running ? this.currentStep.phase : 'ready';
-    const cue = this.running ? this.currentStep.label : 'Ready to breathe';
+    const cue = this.phaseCue(phase);
+    const activeCycle = Math.min(this.completedCycles + (this.running ? 1 : 0), this.targetCycles);
 
     return (
       <Host class={`mv-breathing-pacer mv-breathing-pacer--${phase}`}>
-        <div class="mv-breathing-pacer__patterns" role="group" aria-label="Breathing rhythm">
+        <div class="mv-breathing-pacer__patterns" role="group" aria-label={copy.groupAria}>
           {(['calm', 'box', '4-7-8'] as BreathingPattern[]).map(key => (
             <button
               type="button"
@@ -154,7 +161,7 @@ export class MvBreathingPacer {
               aria-pressed={String(this.pattern === key)}
               onClick={() => this.selectPattern(key)}
             >
-              {PATTERNS[key].title}
+              {copy.patterns[key].title}
             </button>
           ))}
         </div>
@@ -163,13 +170,10 @@ export class MvBreathingPacer {
           <div class="mv-breathing-pacer__orb">
             <span class="mv-breathing-pacer__cue">{cue}</span>
             <span class="mv-breathing-pacer__timer">
-              {this.running ? `${this.secondsLeft}s` : `${this.targetCycles} cycles`}
+              {this.running ? `${this.secondsLeft}s` : copy.cyclesLabel(this.targetCycles)}
             </span>
           </div>
-          <p class="mv-breathing-pacer__meta">
-            Cycle {Math.min(this.completedCycles + (this.running ? 1 : 0), this.targetCycles)} of{' '}
-            {this.targetCycles}
-          </p>
+          <p class="mv-breathing-pacer__meta">{copy.cycleMeta(activeCycle, this.targetCycles)}</p>
         </div>
 
         <div class="mv-breathing-pacer__actions">
@@ -179,11 +183,11 @@ export class MvBreathingPacer {
               class="mv-breathing-pacer__btn mv-breathing-pacer__btn--primary"
               onClick={this.start}
             >
-              Start Guided Breathing
+              {copy.start}
             </button>
           ) : (
             <button type="button" class="mv-breathing-pacer__btn" onClick={this.stop}>
-              Pause &amp; Reset
+              {copy.stop}
             </button>
           )}
         </div>

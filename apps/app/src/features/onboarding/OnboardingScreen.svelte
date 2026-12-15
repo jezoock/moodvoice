@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../../lib/i18n/index.svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import { completeOnboarding } from '../../lib/tauri/client';
 
@@ -9,38 +10,26 @@
     points: string[];
   }
 
-  const slides: Slide[] = [
+  const slides = $derived<Slide[]>([
     {
-      badge: 'Quiet Coach',
-      title: 'Speak naturally. Be understood.',
-      body: 'No daily journaling, no mood grids, no streak guilt. Talk out loud for under 60 seconds and MoodVoice reads the emotional cadence in your voice.',
-      points: [
-        'Daily Emotional Readiness Score (1–10) calibrated to your personal baseline',
-        'Adaptive tone: supportive, direct, or calm & serious when things are heavy',
-        'Private by default across your phone and computer',
-      ],
+      badge: t('onboarding.slide1.badge'),
+      title: t('onboarding.slide1.title'),
+      body: t('onboarding.slide1.body'),
+      points: [t('onboarding.slide1.p1'), t('onboarding.slide1.p2'), t('onboarding.slide1.p3')],
     },
     {
-      badge: 'Voice Analysis',
-      title: 'How voice analysis actually works',
-      body: 'MoodVoice extracts acoustic patterns (cadence, pitch energy, spectral texture) — focusing on how you sound, not grading what you say.',
-      points: [
-        'Foreground-only capture: MoodVoice never listens in the background',
-        'Audio buffers are discarded immediately after analysis (< 60s)',
-        'You can confirm or correct every emotional read anytime',
-      ],
+      badge: t('onboarding.slide2.badge'),
+      title: t('onboarding.slide2.title'),
+      body: t('onboarding.slide2.body'),
+      points: [t('onboarding.slide2.p1'), t('onboarding.slide2.p2'), t('onboarding.slide2.p3')],
     },
     {
-      badge: 'Your Choice',
-      title: 'On-device or Cloud — you decide',
-      body: 'In the next step you will choose where your voice is processed and grant explicit biometric consent before any recording ever starts.',
-      points: [
-        'On-device (Edge): 100% local Rust inference, voice never leaves your device',
-        'Cloud: higher-nuance analysis in RAM only, deleted immediately after response',
-        'Change your preference or export/delete all data at any time',
-      ],
+      badge: t('onboarding.slide3.badge'),
+      title: t('onboarding.slide3.title'),
+      body: t('onboarding.slide3.body'),
+      points: [t('onboarding.slide3.p1'), t('onboarding.slide3.p2'), t('onboarding.slide3.p3')],
     },
-  ];
+  ]);
 
   let index = $state(0);
   let saving = $state(false);
@@ -57,7 +46,11 @@
 </script>
 
 <section class="mv-flow-card mv-surface" aria-labelledby="onboarding-heading">
-  <div class="mv-step-dots" role="status" aria-label={`Step ${index + 1} of ${slides.length}`}>
+  <div
+    class="mv-step-dots"
+    role="status"
+    aria-label={t('onboarding.stepAria', { step: index + 1, total: slides.length })}
+  >
     {#each slides as _, i}
       <span class="mv-step-dot" class:mv-step-dot--active={i === index}></span>
     {/each}
@@ -78,7 +71,7 @@
   <footer class="mv-flow-actions">
     {#if index > 0}
       <button type="button" class="mv-btn mv-touch-target" onclick={() => (index -= 1)}>
-        Back
+        {t('app.back')}
       </button>
     {:else}
       <span></span>
@@ -90,7 +83,7 @@
         class="mv-btn mv-btn--primary mv-touch-target"
         onclick={() => (index += 1)}
       >
-        Continue
+        {t('app.continue')}
       </button>
     {:else}
       <button
@@ -99,7 +92,7 @@
         disabled={saving}
         onclick={finish}
       >
-        {saving ? 'Continuing…' : 'Review Biometric Consent'}
+        {saving ? t('onboarding.continuing') : t('onboarding.reviewConsent')}
       </button>
     {/if}
   </footer>

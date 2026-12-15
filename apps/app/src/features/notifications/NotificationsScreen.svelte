@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { i18n, t } from '../../lib/i18n/index.svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import {
     evaluateNotificationPolicy,
@@ -32,7 +33,7 @@
     if (!settings) return;
     const next = { ...settings, ...patch };
     settings = await saveNotificationSettings(next);
-    feedback = 'Notification settings saved immediately to your encrypted SQLCipher vault.';
+    feedback = t('notif.savedFeedback');
   }
 
   async function runSimulation() {
@@ -46,16 +47,16 @@
   }
 
   const baselineBadge = $derived.by(() => {
-    if (!widget) return 'Building baseline';
+    if (!widget) return t('notif.baselineBuilding');
     switch (widget.baselineStatus) {
       case 'above':
-        return 'Above usual baseline';
+        return t('notif.baselineAbove');
       case 'below':
-        return 'Below usual baseline';
+        return t('notif.baselineBelow');
       case 'at':
-        return 'Right at baseline';
+        return t('notif.baselineAt');
       default:
-        return 'Building baseline';
+        return t('notif.baselineBuilding');
     }
   });
 </script>
@@ -64,13 +65,10 @@
   <header class="mv-surface mv-card">
     <div class="mv-section-header">
       <div>
-        <h1 id="notif-heading">Notifications, Quiet Hours &amp; Widgets</h1>
-        <p class="mv-muted">
-          Quiet Coach philosophy: non-urgent reminders are OFF by default, capped at 1 per day, and
-          never interrupt Quiet Hours or Do Not Disturb.
-        </p>
+        <h1 id="notif-heading">{t('notif.title')}</h1>
+        <p class="mv-muted">{t('notif.desc')}</p>
       </div>
-      <ds-badge type="info">Max 1 Non-Crisis / Day</ds-badge>
+      <ds-badge type="info">{t('notif.capBadge')}</ds-badge>
     </div>
   </header>
 
@@ -80,7 +78,7 @@
 
   {#if settings}
     <section class="mv-card" aria-labelledby="notif-types-heading">
-      <h2 id="notif-types-heading">Notification Types (Stories 6.1–6.4)</h2>
+      <h2 id="notif-types-heading">{t('notif.typesHeading')}</h2>
 
       <div class="mv-notif-row">
         <label class="mv-checkbox-row">
@@ -90,13 +88,13 @@
             onchange={e => persist({ morningReminderEnabled: e.currentTarget.checked })}
           />
           <span>
-            <strong>Morning Readiness Reminder</strong> (Default: OFF)
-            <div class="mv-muted">“Good morning. Ready for your check-in?” — opens check-in flow.</div>
+            <strong>{t('notif.morningTitle')}</strong> {t('notif.defaultOff')}
+            <div class="mv-muted">{t('notif.morningDesc')}</div>
           </span>
         </label>
         {#if settings.morningReminderEnabled}
           <label class="mv-field mv-inline-field">
-            <span>Reminder Time</span>
+            <span>{t('notif.reminderTime')}</span>
             <input
               type="time"
               value={settings.morningReminderTime}
@@ -114,10 +112,8 @@
             onchange={e => persist({ patternInsightsEnabled: e.currentTarget.checked })}
           />
           <span>
-            <strong>Pattern Insight Notifications</strong> (Default: OFF)
-            <div class="mv-muted">
-              Helpful, non-alarming nudges when multi-day patterns emerge (max 1 per day).
-            </div>
+            <strong>{t('notif.patternTitle')}</strong> {t('notif.defaultOff')}
+            <div class="mv-muted">{t('notif.patternDesc')}</div>
           </span>
         </label>
       </div>
@@ -130,21 +126,21 @@
             onchange={e => persist({ weeklySummaryEnabled: e.currentTarget.checked })}
           />
           <span>
-            <strong>Weekly Emotional Summary</strong> (Default: OFF)
-            <div class="mv-muted">“Your weekly emotional summary is ready” — average &amp; trend recap.</div>
+            <strong>{t('notif.weeklyTitle')}</strong> {t('notif.defaultOff')}
+            <div class="mv-muted">{t('notif.weeklyDesc')}</div>
           </span>
         </label>
         {#if settings.weeklySummaryEnabled}
           <label class="mv-field mv-inline-field">
-            <span>Delivery Day</span>
+            <span>{t('notif.deliveryDay')}</span>
             <select
               value={settings.weeklySummaryDay}
               onchange={e => persist({ weeklySummaryDay: e.currentTarget.value })}
             >
-              <option value="sunday">Sunday Evening</option>
-              <option value="monday">Monday Morning</option>
-              <option value="friday">Friday Evening</option>
-              <option value="saturday">Saturday</option>
+              <option value="sunday">{t('notif.day.sunday')}</option>
+              <option value="monday">{t('notif.day.monday')}</option>
+              <option value="friday">{t('notif.day.friday')}</option>
+              <option value="saturday">{t('notif.day.saturday')}</option>
             </select>
           </label>
         {/if}
@@ -158,21 +154,18 @@
             onchange={e => persist({ crisisCheckInsEnabled: e.currentTarget.checked })}
           />
           <span>
-            <strong>Crisis Check-Ins (“I'm Okay” Safety Prompts)</strong>
-            <div class="mv-muted">Recommended ON so gentle safety checks reach you during acute strain.</div>
+            <strong>{t('notif.crisisTitle')}</strong>
+            <div class="mv-muted">{t('notif.crisisDesc')}</div>
           </span>
         </label>
         {#if !settings.crisisCheckInsEnabled}
-          <ds-alert type="warning">
-            Warning: Crisis check-in notifications are disabled. You can still reach Support anytime
-            via the 1-tap crisis button.
-          </ds-alert>
+          <ds-alert type="warning">{t('notif.crisisWarning')}</ds-alert>
         {/if}
       </div>
     </section>
 
     <section class="mv-card" aria-labelledby="quiet-hours-heading">
-      <h2 id="quiet-hours-heading">Quiet Hours, DND &amp; Crisis Override (Stories 6.5–6.6)</h2>
+      <h2 id="quiet-hours-heading">{t('notif.quietHeading')}</h2>
 
       <label class="mv-checkbox-row">
         <input
@@ -181,10 +174,8 @@
           onchange={e => persist({ respectSystemDnd: e.currentTarget.checked })}
         />
         <span>
-          <strong>Respect System Do Not Disturb</strong>
-          <div class="mv-muted">
-            Non-crisis notifications are held until DND ends; stale items (&gt; 24h) are discarded.
-          </div>
+          <strong>{t('notif.dndTitle')}</strong>
+          <div class="mv-muted">{t('notif.dndDesc')}</div>
         </span>
       </label>
 
@@ -195,14 +186,14 @@
           onchange={e => persist({ quietHoursEnabled: e.currentTarget.checked })}
         />
         <span>
-          <strong>App Quiet Hours</strong> (Default: 22:00 – 07:00)
+          <strong>{t('notif.quietHoursTitle')}</strong> {t('notif.quietHoursDefault')}
         </span>
       </label>
 
       {#if settings.quietHoursEnabled}
         <div class="mv-form-row">
           <label class="mv-field">
-            <span>Quiet Hours Start</span>
+            <span>{t('notif.quietStart')}</span>
             <input
               type="time"
               value={settings.quietHoursStart}
@@ -210,7 +201,7 @@
             />
           </label>
           <label class="mv-field">
-            <span>Quiet Hours End</span>
+            <span>{t('notif.quietEnd')}</span>
             <input
               type="time"
               value={settings.quietHoursEnd}
@@ -227,52 +218,46 @@
           onchange={e => persist({ crisisDndOverride: e.currentTarget.checked })}
         />
         <span>
-          <strong>Crisis Notification Override (Bypass Quiet Hours &amp; DND)</strong>
-          <div class="mv-muted">
-            Uses Android high-priority channel &amp; iOS Critical Alert entitlement so safety prompts
-            always reach you.
-          </div>
+          <strong>{t('notif.overrideTitle')}</strong>
+          <div class="mv-muted">{t('notif.overrideDesc')}</div>
         </span>
       </label>
 
       {#if !settings.crisisDndOverride}
-        <ds-alert type="error">
-          Safety Warning: Disabling Crisis Override means “I'm Okay” prompts and post-crisis checks
-          will be silenced during Quiet Hours or Do Not Disturb.
-        </ds-alert>
+        <ds-alert type="error">{t('notif.overrideWarning')}</ds-alert>
       {/if}
     </section>
 
     <section class="mv-card" aria-labelledby="policy-sim-heading">
-      <h2 id="policy-sim-heading">Test Quiet Hours &amp; DND Policy</h2>
+      <h2 id="policy-sim-heading">{t('notif.simHeading')}</h2>
       <div class="mv-form-row">
         <label class="mv-field">
-          <span>Notification Type</span>
+          <span>{t('notif.simType')}</span>
           <select bind:value={simCategory}>
-            <option value="morning_reminder">Morning Reminder</option>
-            <option value="pattern_insight">Pattern Insight</option>
-            <option value="weekly_summary">Weekly Summary</option>
-            <option value="crisis_check_in">Crisis Check-In</option>
+            <option value="morning_reminder">{t('notif.simOptMorning')}</option>
+            <option value="pattern_insight">{t('notif.simOptPattern')}</option>
+            <option value="weekly_summary">{t('notif.simOptWeekly')}</option>
+            <option value="crisis_check_in">{t('notif.simOptCrisis')}</option>
           </select>
         </label>
         <label class="mv-field">
-          <span>Simulated Local Time</span>
+          <span>{t('notif.simTime')}</span>
           <input type="time" bind:value={simTime} />
         </label>
       </div>
       <label class="mv-checkbox-row">
         <input type="checkbox" bind:checked={simDnd} />
-        <span>Simulate Device Do Not Disturb ON</span>
+        <span>{t('notif.simDnd')}</span>
       </label>
       <div>
         <button type="button" class="mv-btn mv-btn--primary mv-touch-target" onclick={runSimulation}>
-          Evaluate Policy
+          {t('notif.simEvaluate')}
         </button>
       </div>
       {#if simResult}
         <ds-alert type={simResult.allowed ? 'success' : 'info'} live>
-          <strong>{simResult.allowed ? 'Delivered' : 'Held'}</strong>
-          {#if simResult.bypassesDnd} (Crisis Override Active){/if}: {simResult.reason} —
+          <strong>{simResult.allowed ? t('notif.simDelivered') : t('notif.simHeld')}</strong>
+          {#if simResult.bypassesDnd} {t('notif.simOverrideActive')}{/if}: {simResult.reason} —
           <em>“{simResult.body}”</em> (<code>{simResult.deepLink}</code>)
         </ds-alert>
       {/if}
@@ -283,36 +268,33 @@
     <section class="mv-card" aria-labelledby="widget-preview-heading">
       <div class="mv-section-header">
         <div>
-          <h2 id="widget-preview-heading">Home Screen Widget Preview (iOS WidgetKit &amp; Android Glance)</h2>
-          <p class="mv-muted">
-            Privacy-first: displays ONLY Readiness Score &amp; baseline direction — zero emotional
-            labels or private notes ever appear on your lock/home screen (Stories 6.7 &amp; 6.8).
-          </p>
+          <h2 id="widget-preview-heading">{t('notif.widgetHeading')}</h2>
+          <p class="mv-muted">{t('notif.widgetDesc')}</p>
         </div>
-        <ds-badge type="success">Updates &lt; 5s</ds-badge>
+        <ds-badge type="success">{t('notif.widgetBadge')}</ds-badge>
       </div>
 
       <div class="mv-widget-grid">
         <div class="mv-widget-card mv-widget-card--small">
-          <span class="mv-muted">MoodVoice · Small</span>
+          <span class="mv-muted">{t('notif.widgetSmall')}</span>
           {#if widget.hasCheckInToday && widget.readinessScore !== null}
             <strong class="mv-widget-score">{widget.readinessScore}<span>/10</span></strong>
             <span class="mv-muted">{baselineBadge}</span>
           {:else}
-            <strong>No check-in today</strong>
-            <span class="mv-muted">Tap to check in</span>
+            <strong>{t('notif.widgetEmpty')}</strong>
+            <span class="mv-muted">{t('notif.widgetTap')}</span>
           {/if}
         </div>
 
         <div class="mv-widget-card mv-widget-card--medium">
           <div class="mv-section-header">
-            <span class="mv-muted">MoodVoice · Medium / Resizable</span>
+            <span class="mv-muted">{t('notif.widgetMedium')}</span>
             <button
               type="button"
               class="mv-btn mv-btn--primary"
               onclick={() => appStore.navigate('/check-in')}
             >
-              Check In
+              {t('notif.widgetCheckIn')}
             </button>
           </div>
           {#if widget.hasCheckInToday && widget.readinessScore !== null}
@@ -320,12 +302,15 @@
             <span class="mv-muted">
               {baselineBadge}
               {#if widget.lastCheckInIso}
-                · {new Date(widget.lastCheckInIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                · {new Date(widget.lastCheckInIso).toLocaleTimeString(i18n.locale, {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
               {/if}
             </span>
           {:else}
-            <strong>No check-in today</strong>
-            <span class="mv-muted">Deep links directly to voice check-in ({widget.deepLinkCheckIn})</span>
+            <strong>{t('notif.widgetEmpty')}</strong>
+            <span class="mv-muted">{widget.deepLinkCheckIn}</span>
           {/if}
         </div>
       </div>

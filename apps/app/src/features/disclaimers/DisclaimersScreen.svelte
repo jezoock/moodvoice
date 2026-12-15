@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { t } from '../../lib/i18n/index.svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import {
     acknowledgeDisclaimers,
@@ -30,18 +31,14 @@
 
 <section class="mv-flow-card mv-surface" aria-labelledby="disclaimer-heading">
   <header class="mv-flow-header">
-    <ds-badge type="warning">Step 5 · Wellness Positioning</ds-badge>
-    <h1 id="disclaimer-heading">What MoodVoice is — and isn't</h1>
-    <p class="mv-muted">
-      MoodVoice is an emotional wellness companion designed to help you reflect on your patterns. It
-      is <strong>not a medical device</strong>, does not diagnose mental health conditions, and is
-      not a substitute for licensed clinical care or emergency services.
-    </p>
+    <ds-badge type="warning">{t('disclaimers.badge')}</ds-badge>
+    <h1 id="disclaimer-heading">{t('disclaimers.title')}</h1>
+    <p class="mv-muted">{t('disclaimers.desc')}</p>
   </header>
 
   <div class="mv-card">
-    <h2>24/7 Support is always 1 tap away</h2>
-    <p class="mv-muted">You can reach free, confidential crisis lines anytime — even offline.</p>
+    <h2>{t('disclaimers.supportTitle')}</h2>
+    <p class="mv-muted">{t('disclaimers.supportDesc')}</p>
     <div class="mv-hotline-list">
       {#each hotlines as line}
         <button
@@ -58,10 +55,7 @@
 
   <label class="mv-checkbox-row">
     <input type="checkbox" bind:checked={acknowledged} />
-    <span>
-      I understand that MoodVoice is a general wellness companion and not a medical or emergency
-      service.
-    </span>
+    <span>{t('disclaimers.checkbox')}</span>
   </label>
 
   <footer class="mv-flow-actions">
@@ -70,7 +64,7 @@
       class="mv-btn mv-touch-target"
       onclick={() => appStore.navigate('/crisis')}
     >
-      View All Crisis Resources
+      {t('disclaimers.viewResources')}
     </button>
     <button
       type="button"
@@ -78,7 +72,7 @@
       disabled={!acknowledged || saving}
       onclick={continueFlow}
     >
-      {saving ? 'Saving…' : 'Start First Check-In'}
+      {saving ? t('disclaimers.saving') : t('disclaimers.startFirst')}
     </button>
   </footer>
 </section>

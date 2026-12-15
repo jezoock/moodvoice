@@ -178,4 +178,31 @@ test.describe('MoodVoice Cross-Device E2E (Epics 1–7)', () => {
     expect(box!.height).toBeGreaterThanOrEqual(44);
     expect(box!.width).toBeGreaterThanOrEqual(44);
   });
+
+  test('switches live between English and French across Svelte screens and Stencil components', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByRole('heading', { name: /Protect your emotional data/i })).toBeVisible();
+    await expect(page.locator('mv-pin-pad button', { hasText: 'Clear' })).toBeVisible();
+
+    // Switch to French via topbar FR toggle
+    await page.getByRole('button', { name: /Switch language/i }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+    await expect(page.getByRole('heading', { name: /Protégez vos données émotionnelles/i })).toBeVisible();
+    await expect(page.locator('mv-pin-pad button', { hasText: 'Effacer' })).toBeVisible();
+
+    // Verify crisis screen + Stencil breathing pacer also render in French
+    await page.locator('mv-crisis-dock button').click();
+    await expect(page.getByRole('heading', { name: /Vous n’avez pas à affronter cela seul/i })).toBeVisible();
+    await expect(page.locator('mv-breathing-pacer .mv-breathing-pacer__btn--primary')).toHaveText(
+      'Démarrer la respiration guidée',
+    );
+
+    // Switch back to English cleanly
+    await page.getByRole('button', { name: /Changer la langue/i }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByRole('heading', { name: /You don't have to face this alone/i })).toBeVisible();
+  });
 });

@@ -35,4 +35,24 @@ describe('mv-breathing-pacer', () => {
     await waitForChanges();
     expect(root.querySelector('.mv-breathing-pacer__cue')?.textContent).toBe('Ready to breathe');
   });
+
+  it('localizes breathing patterns, cues, and controls in French when locale="fr"', async () => {
+    const { root, waitForChanges } = await render(
+      '<mv-breathing-pacer pattern="calm" locale="fr" target-cycles="3"></mv-breathing-pacer>',
+    );
+    await waitForChanges();
+
+    expect(root.querySelector('.mv-breathing-pacer__cue')?.textContent).toBe('Prêt à respirer');
+    expect(root.querySelector('.mv-breathing-pacer__btn--primary')?.textContent).toBe(
+      'Démarrer la respiration guidée',
+    );
+
+    const startBtn = root.querySelector<HTMLButtonElement>('.mv-breathing-pacer__btn--primary')!;
+    startBtn.click();
+    await waitForChanges();
+    expect(root.querySelector('.mv-breathing-pacer__cue')?.textContent).toBe('Inspirez');
+
+    root.querySelector<HTMLButtonElement>('.mv-breathing-pacer__btn')!.click();
+    await waitForChanges();
+  });
 });

@@ -14,6 +14,7 @@
   import OnboardingScreen from './features/onboarding/OnboardingScreen.svelte';
   import SettingsScreen from './features/settings/SettingsScreen.svelte';
   import TrustedCircleSetupScreen from './features/trusted-circle/TrustedCircleSetupScreen.svelte';
+  import { i18n, t, toneLabel } from './lib/i18n/index.svelte';
   import type { AppRoute } from './lib/router/guards';
   import { appStore } from './lib/stores/app.svelte';
   import { isTauriRuntime, type ToneLevel } from './lib/tauri/client';
@@ -21,6 +22,7 @@
   let showOfflineDetails = $state(false);
 
   $effect(() => {
+    document.documentElement.lang = i18n.locale;
     document.documentElement.dataset.theme = appStore.theme;
     document.documentElement.dataset.tone =
       appStore.effectiveRoute === '/crisis' ? 'clinical' : appStore.activeTone;
@@ -85,18 +87,18 @@
   );
 
   const syncPillLabel = $derived.by(() => {
-    if (appStore.isSyncing) return 'Syncing…';
+    if (appStore.isSyncing) return t('app.sync.syncing');
     if (appStore.isOffline) {
       return appStore.syncStatus.pendingCount > 0
-        ? `Offline · ${appStore.syncStatus.pendingCount} queued`
-        : 'Offline Mode';
+        ? t('app.sync.offlineQueued', { count: appStore.syncStatus.pendingCount })
+        : t('app.sync.offline');
     }
     if (appStore.syncStatus.isSignedIn) {
       return appStore.syncStatus.pendingCount > 0
-        ? `Online · ${appStore.syncStatus.pendingCount} pending`
-        : 'Synced';
+        ? t('app.sync.onlinePending', { count: appStore.syncStatus.pendingCount })
+        : t('app.sync.synced');
     }
-    return 'Local Vault';
+    return t('app.sync.localVault');
   });
 </script>
 
@@ -104,9 +106,10 @@
   <header class="mv-topbar">
     <div class="mv-topbar__left">
       <button type="button" class="mv-brand-btn" onclick={() => appStore.navigate('/')}>
-        MoodVoice
+        <img src="/moodvoice-mark.svg" alt="" class="mv-brand-mark" width="28" height="28" />
+        <span>MoodVoice</span>
       </button>
-      <ds-badge type="info">{isTauriRuntime() ? 'Tauri 2' : 'Web Preview'}</ds-badge>
+      <ds-badge type="info">{isTauriRuntime() ? t('app.tauri') : t('app.webPreview')}</ds-badge>
       <button
         type="button"
         class="mv-status-pill"
@@ -123,26 +126,37 @@
       <button
         type="button"
         class="mv-btn mv-touch-target"
-        aria-label="Toggle dark or light theme"
+        aria-label={t('app.lang.toggleAria')}
+        onclick={() => i18n.toggleLocale()}
+      >
+        {i18n.locale === 'fr' ? 'EN' : 'FR'}
+      </button>
+
+      <button
+        type="button"
+        class="mv-btn mv-touch-target"
+        aria-label={t('app.theme.toggleAria')}
         onclick={() => appStore.toggleTheme()}
       >
-        {appStore.theme === 'dark' ? 'Light' : 'Dark'}
+        {appStore.theme === 'dark' ? t('app.theme.light') : t('app.theme.dark')}
       </button>
 
       {#if isUnlockedDashboard}
         <select
           class="mv-tone-select mv-touch-target"
-          aria-label="Adaptive tone preview"
+          aria-label={t('app.tone.selectAria')}
           value={appStore.toneOverride ?? 'auto'}
           onchange={e => {
             const v = (e.currentTarget as HTMLSelectElement).value;
             appStore.setToneOverride(v === 'auto' ? null : (v as ToneLevel));
           }}
         >
-          <option value="auto">Tone: Auto ({appStore.boot?.activeTone ?? 'standard'})</option>
-          <option value="standard">Tone: Standard</option>
-          <option value="neutral">Tone: Neutral</option>
-          <option value="clinical">Tone: Clinical</option>
+          <option value="auto">
+            {t('app.tone.auto', { tone: toneLabel(appStore.boot?.activeTone ?? 'standard') })}
+          </option>
+          <option value="standard">{t('app.tone.standard')}</option>
+          <option value="neutral">{t('app.tone.neutral')}</option>
+          <option value="clinical">{t('app.tone.clinical')}</option>
         </select>
 
         <button
@@ -150,12 +164,13 @@
           class="mv-btn mv-touch-target"
           onclick={() => appStore.lock()}
         >
-          Lock
+          {t('app.lock')}
         </button>
       {/if}
 
       <mv-crisis-dock
         compact
+        locale={i18n.locale}
         elevated={appStore.activeTone === 'clinical' || appStore.effectiveRoute === '/crisis'}
         oncrisisOpen={() => appStore.navigate('/crisis')}
       ></mv-crisis-dock>
@@ -163,46 +178,40 @@
   </header>
 
   {#if showOfflineDetails}
-    <aside class="mv-offline-drawer" aria-label="Connectivity and feature availability">
+    <aside class="mv-offline-drawer" aria-label={t('drawer.aria')}>
       <div class="mv-offline-drawer__inner mv-surface">
         <div class="mv-section-header">
           <strong>
-            {appStore.isOffline ? 'Offline Mode — Graceful Degradation' : 'Connectivity & Sync Status'}
+            {appStore.isOffline ? t('drawer.titleOffline') : t('drawer.titleOnline')}
           </strong>
           <button
             type="button"
             class="mv-btn"
             onclick={() => (showOfflineDetails = false)}
           >
-            Close
+            {t('app.close')}
           </button>
         </div>
         <ul class="mv-bullet-list">
           <li>
-            <strong>Voice check-ins:</strong>
-            {appStore.isOffline
-              ? 'Edge on-device processing active (cloud SER unavailable).'
-              : 'Edge & Cloud processing available per your consent.'}
+            <strong>{t('drawer.voiceLabel')}</strong>
+            {appStore.isOffline ? t('drawer.voiceOffline') : t('drawer.voiceOnline')}
           </li>
           <li>
-            <strong>Cross-device sync:</strong>
+            <strong>{t('drawer.syncLabel')}</strong>
             {appStore.isOffline
-              ? `${appStore.syncStatus.pendingCount} item(s) queued safely in SQLCipher until online.`
+              ? t('drawer.syncOffline', { count: appStore.syncStatus.pendingCount })
               : appStore.syncStatus.isSignedIn
-                ? `Connected as ${appStore.syncStatus.cloudEmail}.`
-                : 'Local-only mode. Sign in under Settings to sync across devices.'}
+                ? t('drawer.syncSignedIn', { email: appStore.syncStatus.cloudEmail ?? '' })
+                : t('drawer.syncLocal')}
           </li>
           <li>
-            <strong>Trusted Circle &amp; Crisis hotlines:</strong>
-            {appStore.isOffline
-              ? 'Manual 1-tap Call & SMS always available offline; automatic alerts require connectivity.'
-              : 'Full offline cache + online updates active.'}
+            <strong>{t('drawer.crisisLabel')}</strong>
+            {appStore.isOffline ? t('drawer.crisisOffline') : t('drawer.crisisOnline')}
           </li>
           <li>
-            <strong>Pattern insights:</strong>
-            {appStore.isOffline
-              ? 'Cached local insights shown; new cloud analysis resumes online.'
-              : 'Up to date.'}
+            <strong>{t('drawer.patternsLabel')}</strong>
+            {appStore.isOffline ? t('drawer.patternsOffline') : t('drawer.patternsOnline')}
           </li>
         </ul>
       </div>
@@ -211,14 +220,14 @@
 
   <div class="mv-workspace" class:mv-workspace--with-nav={isUnlockedDashboard}>
     {#if isUnlockedDashboard}
-      <nav class="mv-nav" aria-label="Primary navigation">
+      <nav class="mv-nav" aria-label={t('nav.aria')}>
         <button
           type="button"
           class="mv-nav__item mv-touch-target"
           class:mv-nav__item--active={appStore.effectiveRoute === '/'}
           onclick={() => appStore.navigate('/')}
         >
-          Home
+          {t('nav.home')}
         </button>
         <button
           type="button"
@@ -226,7 +235,7 @@
           class:mv-nav__item--active={appStore.effectiveRoute === '/check-in'}
           onclick={() => appStore.navigate('/check-in')}
         >
-          Check-In
+          {t('nav.checkIn')}
         </button>
         <button
           type="button"
@@ -234,7 +243,7 @@
           class:mv-nav__item--active={appStore.effectiveRoute === '/history'}
           onclick={() => appStore.navigate('/history')}
         >
-          Insights
+          {t('nav.insights')}
         </button>
         <button
           type="button"
@@ -242,7 +251,7 @@
           class:mv-nav__item--active={appStore.effectiveRoute === '/notifications'}
           onclick={() => appStore.navigate('/notifications')}
         >
-          Alerts
+          {t('nav.alerts')}
         </button>
         <button
           type="button"
@@ -250,7 +259,7 @@
           class:mv-nav__item--active={appStore.effectiveRoute === '/settings'}
           onclick={() => appStore.navigate('/settings')}
         >
-          Privacy
+          {t('nav.privacy')}
         </button>
         <button
           type="button"
@@ -258,7 +267,7 @@
           class:mv-nav__item--active={appStore.effectiveRoute === '/crisis'}
           onclick={() => appStore.navigate('/crisis')}
         >
-          Support
+          {t('nav.support')}
         </button>
       </nav>
     {/if}
@@ -269,7 +278,7 @@
       {/if}
 
       {#if appStore.loading}
-        <div class="mv-surface mv-loading-card">Unlocking MoodVoice…</div>
+        <div class="mv-surface mv-loading-card">{t('app.loading')}</div>
       {:else if appStore.effectiveRoute === '/crisis'}
         <CrisisScreen />
       {:else if appStore.effectiveRoute === '/auth/setup'}
@@ -332,6 +341,9 @@
   }
 
   .mv-brand-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
     background: none;
     border: 0;
     padding: 0;
@@ -339,6 +351,11 @@
     font-weight: 600;
     color: var(--mv-text-primary);
     cursor: pointer;
+  }
+
+  .mv-brand-mark {
+    border-radius: 7px;
+    flex-shrink: 0;
   }
 
   .mv-status-pill {

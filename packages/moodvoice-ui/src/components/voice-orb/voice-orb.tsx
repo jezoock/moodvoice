@@ -1,4 +1,5 @@
 import { Component, Event, EventEmitter, Host, Prop, h } from '@stencil/core';
+import { UI_STRINGS, resolveLocale, type MvLocale } from '../../utils/i18n';
 
 export type VoiceOrbState = 'idle' | 'recording' | 'processing';
 
@@ -27,29 +28,34 @@ export class MvVoiceOrb {
   /** Optional caption shown beneath the orb. */
   @Prop() caption = '';
 
+  /** UI locale ('en' | 'fr'). */
+  @Prop() locale: MvLocale = 'en';
+
   /** Emitted when the user activates the voice orb. */
   @Event() orbToggle!: EventEmitter<VoiceOrbState>;
 
   private get ariaLabel(): string {
+    const copy = UI_STRINGS[resolveLocale(this.locale)].voiceOrb;
     switch (this.state) {
       case 'recording':
-        return 'Stop voice check-in';
+        return copy.ariaRecording;
       case 'processing':
-        return 'Analyzing your voice';
+        return copy.ariaProcessing;
       default:
-        return 'Start voice check-in';
+        return copy.ariaIdle;
     }
   }
 
   private get defaultCaption(): string {
     if (this.caption) return this.caption;
+    const copy = UI_STRINGS[resolveLocale(this.locale)].voiceOrb;
     switch (this.state) {
       case 'recording':
-        return 'Listening… tap to finish';
+        return copy.captionRecording;
       case 'processing':
-        return 'Understanding your voice…';
+        return copy.captionProcessing;
       default:
-        return 'Ready when you are';
+        return copy.captionIdle;
     }
   }
 

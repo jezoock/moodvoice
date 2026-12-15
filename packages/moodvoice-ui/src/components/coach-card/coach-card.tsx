@@ -1,4 +1,5 @@
 import { Component, Host, Prop, h } from '@stencil/core';
+import { UI_STRINGS, resolveLocale, type MvLocale } from '../../utils/i18n';
 
 export type ToneLevel = 'standard' | 'neutral' | 'clinical';
 
@@ -27,7 +28,11 @@ export class MvCoachCard {
   /** Optional comma-separated secondary emotions. */
   @Prop() secondary = '';
 
+  /** UI locale ('en' | 'fr'). */
+  @Prop() locale: MvLocale = 'en';
+
   render() {
+    const copy = UI_STRINGS[resolveLocale(this.locale)].coachCard;
     const secondaryList = this.secondary
       ? this.secondary
           .split(',')
@@ -39,14 +44,15 @@ export class MvCoachCard {
       <Host class={`mv-coach-card mv-coach-card--${this.tone}`}>
         <article class="mv-coach-card__body" aria-live="polite">
           <header class="mv-coach-card__header">
-            <span class="mv-coach-card__emotion">{this.emotion || 'Listening'}</span>
+            <span class="mv-coach-card__emotion">{this.emotion || copy.listening}</span>
             <span class="mv-coach-card__meta">
-              {this.processingType === 'edge' ? 'On-device' : 'Cloud'} · {this.tone}
+              {this.processingType === 'edge' ? copy.edge : copy.cloud} ·{' '}
+              {copy.tones[this.tone] ?? this.tone}
             </span>
           </header>
           <p class="mv-coach-card__message">{this.message}</p>
           {secondaryList.length > 0 && (
-            <ul class="mv-coach-card__secondary" aria-label="Secondary emotional nuances">
+            <ul class="mv-coach-card__secondary" aria-label={copy.secondaryAria}>
               {secondaryList.map(label => (
                 <li key={label} class="mv-coach-card__chip">
                   {label}

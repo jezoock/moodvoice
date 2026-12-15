@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../../lib/i18n/index.svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import { saveBiometricConsent, type ProcessingPreference } from '../../lib/tauri/client';
 
@@ -10,7 +11,7 @@
 
   async function submitConsent() {
     if (!consented) {
-      error = 'Please confirm your explicit biometric voice consent to continue.';
+      error = t('consent.errorRequired');
       return;
     }
     saving = true;
@@ -36,28 +37,25 @@
 
 <section class="mv-flow-card mv-surface" aria-labelledby="bipa-heading">
   <header class="mv-flow-header">
-    <ds-badge type="info">Step 2 · Biometric Consent (BIPA / GDPR)</ds-badge>
+    <ds-badge type="info">{t('consent.badge')}</ds-badge>
     <h1 id="bipa-heading">
-      {grantedSummary ? 'Biometric consent recorded' : 'Choose how your voice is processed'}
+      {grantedSummary ? t('consent.titleRecorded') : t('consent.titleChoose')}
     </h1>
     <p class="mv-muted">
-      {#if grantedSummary}
-        Your preference has been stored in your encrypted local audit log and queued for sync.
-      {:else}
-        Voice acoustic signatures are sensitive biometric data. MoodVoice never records without your
-        explicit consent and never stores raw voice recordings permanently.
-      {/if}
+      {grantedSummary ? t('consent.descRecorded') : t('consent.descChoose')}
     </p>
   </header>
 
   {#if grantedSummary}
     <div class="mv-card">
       <p>
-        <strong>Processing mode:</strong>
-        {grantedSummary.preference === 'edge' ? 'On-Device (Edge, 100% local)' : 'Cloud (TLS 1.3, RAM-only)'}
+        <strong>{t('consent.modeLabel')}</strong>
+        {grantedSummary.preference === 'edge'
+          ? t('consent.modeEdgeDesc')
+          : t('consent.modeCloudDesc')}
       </p>
       <p class="mv-muted">
-        <strong>Timestamp (UTC):</strong> {new Date(grantedSummary.grantedAt).toISOString()}
+        <strong>{t('consent.timestampLabel')}</strong> {new Date(grantedSummary.grantedAt).toISOString()}
       </p>
     </div>
 
@@ -67,18 +65,18 @@
         class="mv-btn mv-touch-target"
         onclick={() => (grantedSummary = null)}
       >
-        Change Choice
+        {t('consent.changeChoice')}
       </button>
       <button
         type="button"
         class="mv-btn mv-btn--primary mv-touch-target"
         onclick={proceedToResearch}
       >
-        Continue
+        {t('app.continue')}
       </button>
     </footer>
   {:else}
-    <div class="mv-option-grid" role="radiogroup" aria-label="Voice processing preference">
+    <div class="mv-option-grid" role="radiogroup" aria-label={t('consent.radioAria')}>
       <button
         type="button"
         role="radio"
@@ -87,8 +85,8 @@
         class:mv-option-card--selected={preference === 'edge'}
         onclick={() => (preference = 'edge')}
       >
-        <strong>On-Device (Edge) — Recommended</strong>
-        <span>All MFCC extraction and emotion inference runs locally in Rust. Audio never leaves your device.</span>
+        <strong>{t('consent.edgeTitle')}</strong>
+        <span>{t('consent.edgeBody')}</span>
       </button>
 
       <button
@@ -99,17 +97,17 @@
         class:mv-option-card--selected={preference === 'cloud'}
         onclick={() => (preference = 'cloud')}
       >
-        <strong>Cloud Analysis (TLS 1.3, RAM-only)</strong>
-        <span>Encrypted transmission to MoodVoice API for deeper nuance; audio buffer is discarded immediately after analysis.</span>
+        <strong>{t('consent.cloudTitle')}</strong>
+        <span>{t('consent.cloudBody')}</span>
       </button>
     </div>
 
     <label class="mv-checkbox-row">
       <input type="checkbox" bind:checked={consented} />
       <span>
-        I explicitly consent to MoodVoice analyzing vocal acoustic characteristics from my voice
-        check-ins using the <strong>{preference === 'edge' ? 'On-Device' : 'Cloud'}</strong> mode
-        selected above. I can withdraw consent or delete all data at any time.
+        {t('consent.checkboxText', {
+          mode: preference === 'edge' ? t('consent.modeEdgeShort') : t('consent.modeCloudShort'),
+        })}
       </span>
     </label>
 
@@ -125,7 +123,7 @@
         disabled={!consented || saving}
         onclick={submitConsent}
       >
-        {saving ? 'Recording Consent…' : 'Grant Consent & Review Summary'}
+        {saving ? t('consent.recording') : t('consent.submit')}
       </button>
     </footer>
   {/if}

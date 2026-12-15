@@ -1,4 +1,5 @@
 import { Component, Event, EventEmitter, Host, Prop, h } from '@stencil/core';
+import { UI_STRINGS, resolveLocale, type MvLocale } from '../../utils/i18n';
 
 /**
  * Light-DOM always-accessible emergency resource trigger (FR22 / UX 56x56px target).
@@ -14,15 +15,21 @@ export class MvCrisisDock {
   @Prop() elevated = false;
 
   /** Button text shown alongside the calm lifeline icon. */
-  @Prop() label = 'Support & Crisis Resources';
+  @Prop() label = '';
 
   /** Compact mode for top bars or mobile headers while keeping >=56px touch area. */
   @Prop() compact = false;
+
+  /** UI locale ('en' | 'fr'). */
+  @Prop() locale: MvLocale = 'en';
 
   /** Emitted when the user taps the crisis resource trigger. */
   @Event() crisisOpen!: EventEmitter<void>;
 
   render() {
+    const copy = UI_STRINGS[resolveLocale(this.locale)].crisisDock;
+    const resolvedLabel = this.label || copy.defaultLabel;
+
     return (
       <Host
         class={{
@@ -34,7 +41,7 @@ export class MvCrisisDock {
         <button
           type="button"
           class="mv-crisis-dock__button mv-crisis-target"
-          aria-label="Emergency resources, always available"
+          aria-label={copy.ariaLabel}
           onClick={() => this.crisisOpen.emit()}
         >
           <svg
@@ -51,7 +58,7 @@ export class MvCrisisDock {
             <line x1="12" y1="8" x2="12" y2="16" />
             <line x1="8" y1="12" x2="16" y2="12" />
           </svg>
-          {!this.compact && <span class="mv-crisis-dock__label">{this.label}</span>}
+          {!this.compact && <span class="mv-crisis-dock__label">{resolvedLabel}</span>}
         </button>
       </Host>
     );

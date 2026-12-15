@@ -94,6 +94,9 @@ pub trait ApiRepository: Send + Sync {
         user_id: Uuid,
         registration: &PushTokenRegistration,
     ) -> Result<(), AppError>;
+
+    /// Lists all registered push tokens for a user so APNs/FCM notifications can be dispatched.
+    async fn list_push_tokens(&self, user_id: Uuid) -> Result<Vec<PushTokenRegistration>, AppError>;
 }
 
 // ---------------------------------------------------------------------------
@@ -513,6 +516,29 @@ impl ApiRepository for PgRepository {
         .map_err(|e| AppError::Storage(format!("Failed to store push token: {e}")))?;
         Ok(())
     }
+
+    async fn list_push_tokens(&self, user_id: Uuid) -> Result<Vec<PushTokenRegistration>, AppError> {
+        let rows = sqlx::query(
+            "SELECT device_id, platform, token, critical_alerts_granted
+             FROM device_push_tokens
+             WHERE user_id = $1
+             ORDER BY updated_at DESC",
+        )
+        .bind(user_id)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|e| AppError::Storage(format!("Failed to list push tokens: {e}")))?;
+
+        Ok(rows
+            .into_iter()
+            .map(|r| PushTokenRegistration {
+                platform: r.get("platform"),
+                device_id: r.get("device_id"),
+                token: r.get("token"),
+                critical_alerts_granted: r.get("critical_alerts_granted"),
+            })
+            .collect())
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -741,5 +767,15 @@ impl ApiRepository for InMemoryRepository {
             registration.clone(),
         );
         Ok(())
+    }
+
+    async fn list_push_tokens(&self, user_id: Uuid) -> Result<Vec<PushTokenRegistration>, AppError> {
+        let data = self.data.read().await;
+        Ok(data
+            .push_tokens
+            .iter()
+            .filter(|((uid, _), _)| *uid == user_id)
+            .map(|(_, reg)| reg.clone())
+            .collect())
     }
 }

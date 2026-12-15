@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { i18n, t } from '../../lib/i18n/index.svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import { setupPinAuth } from '../../lib/tauri/client';
 
@@ -20,7 +21,7 @@
     }
 
     if (pin !== firstPin) {
-      error = 'PINs do not match. Please try again.';
+      error = t('auth.setup.mismatch');
       step = 'create';
       firstPin = '';
       resetToken += 1;
@@ -44,17 +45,15 @@
 
 <section class="mv-flow-card mv-surface" aria-labelledby="auth-setup-heading">
   <header class="mv-flow-header">
-    <ds-badge type="info">Step 1 · Privacy Lock</ds-badge>
-    <h1 id="auth-setup-heading">Protect your emotional data</h1>
-    <p class="mv-muted">
-      Set a 6-digit PIN stored locally with Argon2id hashing. On mobile devices you can also enable
-      Face ID or fingerprint unlock later.
-    </p>
+    <ds-badge type="info">{t('auth.setup.badge')}</ds-badge>
+    <h1 id="auth-setup-heading">{t('auth.setup.title')}</h1>
+    <p class="mv-muted">{t('auth.setup.desc')}</p>
   </header>
 
   <mv-pin-pad
     length={6}
-    label={step === 'create' ? 'Create a 6-digit PIN' : 'Confirm your 6-digit PIN'}
+    locale={i18n.locale}
+    label={step === 'create' ? t('auth.setup.createLabel') : t('auth.setup.confirmLabel')}
     {error}
     disabled={busy}
     {resetToken}

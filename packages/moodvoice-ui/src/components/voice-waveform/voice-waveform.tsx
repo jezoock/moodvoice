@@ -1,4 +1,5 @@
 import { Component, Host, Prop, h } from '@stencil/core';
+import { UI_STRINGS, resolveLocale, type MvLocale } from '../../utils/i18n';
 
 /**
  * Light-DOM voice amplitude waveform visualizer.
@@ -22,6 +23,9 @@ export class MvVoiceWaveform {
   /** Number of bars to display. */
   @Prop() bars = 24;
 
+  /** UI locale ('en' | 'fr'). */
+  @Prop() locale: MvLocale = 'en';
+
   private get normalizedBars(): number[] {
     const count = Math.max(8, this.bars);
     if (this.levels.length === 0) {
@@ -40,12 +44,9 @@ export class MvVoiceWaveform {
   }
 
   render() {
+    const copy = UI_STRINGS[resolveLocale(this.locale)].voiceWaveform;
     const state = this.processing ? 'processing' : this.active ? 'active' : 'idle';
-    const label = this.processing
-      ? 'Analyzing your voice'
-      : this.active
-        ? 'Listening to your voice'
-        : 'Voice waveform ready';
+    const label = this.processing ? copy.processing : this.active ? copy.active : copy.idle;
 
     return (
       <Host class={`mv-voice-waveform mv-voice-waveform--${state}`}>

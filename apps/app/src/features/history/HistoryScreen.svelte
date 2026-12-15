@@ -1,5 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import {
+    emotionLabel,
+    i18n,
+    intensityLabel,
+    t,
+    toneLabel,
+  } from '../../lib/i18n/index.svelte';
   import { appStore } from '../../lib/stores/app.svelte';
   import {
     getCheckInHistory,
@@ -30,7 +37,7 @@
   });
 
   function formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(undefined, {
+    return new Date(iso).toLocaleDateString(i18n.locale, {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
@@ -38,7 +45,7 @@
   }
 
   function formatTime(iso: string): string {
-    return new Date(iso).toLocaleTimeString(undefined, {
+    return new Date(iso).toLocaleTimeString(i18n.locale, {
       hour: '2-digit',
       minute: '2-digit',
     });
@@ -53,7 +60,10 @@
   }
 
   function handleBreathingComplete(e: CustomEvent<{ cycles: number; pattern: string }>) {
-    breathingNotice = `Completed ${e.detail.cycles} calming breathing cycles (${e.detail.pattern}). Notice how your body feels now.`;
+    breathingNotice = t('history.breathingDone', {
+      cycles: e.detail.cycles,
+      pattern: e.detail.pattern,
+    });
   }
 
   function handleRecommendation(route: string | null, uri: string | null) {
@@ -75,9 +85,9 @@
       .reverse()
       .map(item => ({
         id: item.clientUuid,
-        label: new Date(item.timestamp).toLocaleDateString(undefined, { day: 'numeric' }),
+        label: new Date(item.timestamp).toLocaleDateString(i18n.locale, { day: 'numeric' }),
         score: item.readinessScore,
-        emotion: item.confirmedEmotion ?? item.emotionDetected,
+        emotion: emotionLabel(item.confirmedEmotion ?? item.emotionDetected),
       })),
   );
 </script>
@@ -86,19 +96,17 @@
   <header class="mv-surface mv-card">
     <div class="mv-section-header">
       <div>
-        <h1 id="history-heading">Patterns, Insights &amp; Guidance</h1>
-        <p class="mv-muted">
-          Computed privately on-device from your encrypted SQLCipher vault — works 100% offline.
-        </p>
+        <h1 id="history-heading">{t('history.title')}</h1>
+        <p class="mv-muted">{t('history.desc')}</p>
       </div>
-      <div class="mv-controls" role="group" aria-label="History timeframe">
+      <div class="mv-controls" role="group" aria-label={t('history.timeframeAria')}>
         <button
           type="button"
           class="mv-btn mv-touch-target"
           class:mv-btn--active={periodDays === 7}
           onclick={() => load(7)}
         >
-          7 Days
+          {t('history.days7')}
         </button>
         <button
           type="button"
@@ -106,23 +114,20 @@
           class:mv-btn--active={periodDays === 30}
           onclick={() => load(30)}
         >
-          30 Days
+          {t('history.days30')}
         </button>
       </div>
     </div>
 
     {#if appStore.isOffline}
-      <ds-alert type="info">
-        Offline local cache active ({periodDays}-day window). All history, trends, and guided
-        breathing remain fully available without connectivity.
-      </ds-alert>
+      <ds-alert type="info">{t('history.offlineBanner', { days: periodDays })}</ds-alert>
     {/if}
   </header>
 
   {#if intelligence}
     <section class="mv-card" aria-labelledby="narrative-heading">
       <div class="mv-section-header">
-        <h2 id="narrative-heading">{periodDays}-Day Narrative Summary</h2>
+        <h2 id="narrative-heading">{t('history.narrativeHeading', { days: periodDays })}</h2>
         <ds-badge type={intelligence.recovery.isDipping ? 'warning' : 'success'}>
           {intelligence.trendDirection.replaceAll('_', ' ')}
         </ds-badge>
@@ -132,7 +137,7 @@
 
       <div class="mv-stat-grid">
         <div class="mv-stat-tile">
-          <span class="mv-muted">Average Readiness</span>
+          <span class="mv-muted">{t('history.avgReadiness')}</span>
           <strong>
             {intelligence.averageReadiness !== null
               ? `${intelligence.averageReadiness} / 10`
@@ -140,19 +145,21 @@
           </strong>
         </div>
         <div class="mv-stat-tile">
-          <span class="mv-muted">Dominant Emotion</span>
-          <strong class="mv-capitalize">{intelligence.dominantEmotion ?? '—'}</strong>
-        </div>
-        <div class="mv-stat-tile">
-          <span class="mv-muted">Recovery Outlook</span>
-          <strong>
-            {intelligence.recovery.expectedRecoveryDays
-              ? `~${intelligence.recovery.expectedRecoveryDays}d rebound`
-              : 'At baseline'}
+          <span class="mv-muted">{t('history.dominantEmotion')}</span>
+          <strong class="mv-capitalize">
+            {intelligence.dominantEmotion ? emotionLabel(intelligence.dominantEmotion) : '—'}
           </strong>
         </div>
         <div class="mv-stat-tile">
-          <span class="mv-muted">Check-Ins ({intelligence.periodDays}d)</span>
+          <span class="mv-muted">{t('history.recoveryOutlook')}</span>
+          <strong>
+            {intelligence.recovery.expectedRecoveryDays
+              ? t('history.rebound', { days: intelligence.recovery.expectedRecoveryDays })
+              : t('history.atBaseline')}
+          </strong>
+        </div>
+        <div class="mv-stat-tile">
+          <span class="mv-muted">{t('history.checkInsCount', { days: intelligence.periodDays })}</span>
           <strong>{intelligence.checkInCount}</strong>
         </div>
       </div>
@@ -160,11 +167,12 @@
       <p class="mv-muted">{intelligence.recovery.guidance}</p>
     </section>
 
-    <section class="mv-card" aria-label="Readiness score trend timeline">
+    <section class="mv-card" aria-label={t('history.timelineAria')}>
       <mv-pattern-timeline
-        heading="Readiness Score Timeline ({periodDays} days)"
+        heading={t('history.timelineHeading', { days: periodDays })}
         baseline={intelligence.averageReadiness}
         points={timelinePoints}
+        locale={i18n.locale}
         onpointSelect={e => (expandedUuid = e.detail)}
       ></mv-pattern-timeline>
     </section>
@@ -173,7 +181,7 @@
       <div class="mv-option-grid">
         {#if intelligence.patterns.length > 0}
           <section class="mv-card" aria-labelledby="multi-day-heading">
-            <h2 id="multi-day-heading">Multi-Day Patterns</h2>
+            <h2 id="multi-day-heading">{t('history.multiDayHeading')}</h2>
             <ul class="mv-bullet-list">
               {#each intelligence.patterns as p}
                 <li>
@@ -186,13 +194,14 @@
 
         {#if intelligence.triggers.length > 0}
           <section class="mv-card" aria-labelledby="triggers-heading">
-            <h2 id="triggers-heading">Identified Triggers</h2>
+            <h2 id="triggers-heading">{t('history.triggersHeading')}</h2>
             <ul class="mv-bullet-list">
-              {#each intelligence.triggers as t}
+              {#each intelligence.triggers as tItem}
                 <li>
-                  <strong>{t.triggerLabel}</strong>
-                  ({t.impactDelta >= 0 ? `+${t.impactDelta}` : t.impactDelta} vs baseline) —
-                  {t.description}
+                  <strong>{tItem.triggerLabel}</strong>
+                  ({tItem.impactDelta >= 0 ? `+${tItem.impactDelta}` : tItem.impactDelta}{' '}
+                  {t('history.vsBaseline')}) —
+                  {tItem.description}
                 </li>
               {/each}
             </ul>
@@ -202,7 +211,7 @@
     {/if}
 
     <section class="mv-card" aria-labelledby="guidance-heading">
-      <h2 id="guidance-heading">Context-Aware Recommendations</h2>
+      <h2 id="guidance-heading">{t('history.guidanceHeading')}</h2>
       <div class="mv-option-grid">
         {#each intelligence.recommendations as rec (rec.id)}
           <article class="mv-stat-tile">
@@ -223,7 +232,7 @@
     </section>
 
     <section class="mv-card" aria-labelledby="playlists-heading">
-      <h2 id="playlists-heading">Curated Music &amp; Soundscapes</h2>
+      <h2 id="playlists-heading">{t('history.playlistsHeading')}</h2>
       <div class="mv-option-grid">
         {#each intelligence.playlists as pl (pl.id)}
           <article class="mv-stat-tile">
@@ -238,7 +247,7 @@
                 class="mv-btn mv-touch-target"
                 onclick={() => openExternalUri(pl.uri)}
               >
-                Open in {pl.provider}
+                {t('history.openProvider', { provider: pl.provider })}
               </button>
             </div>
           </article>
@@ -250,12 +259,10 @@
   <section id="breathing" class="mv-card" aria-labelledby="breathing-heading">
     <div class="mv-section-header">
       <div>
-        <h2 id="breathing-heading">Guided Breathing With Haptics</h2>
-        <p class="mv-muted">
-          Slow paced breathing reduces emotional activation in under two minutes.
-        </p>
+        <h2 id="breathing-heading">{t('history.breathingHeading')}</h2>
+        <p class="mv-muted">{t('history.breathingDesc')}</p>
       </div>
-      <ds-badge type="info">Works Offline</ds-badge>
+      <ds-badge type="info">{t('history.worksOffline')}</ds-badge>
     </div>
 
     {#if breathingNotice}
@@ -265,6 +272,7 @@
     <mv-breathing-pacer
       pattern="calm"
       target-cycles={4}
+      locale={i18n.locale}
       onbreathingPhase={handleBreathingPhase}
       onbreathingComplete={handleBreathingComplete}
     ></mv-breathing-pacer>
@@ -272,18 +280,18 @@
 
   <section class="mv-card" aria-labelledby="entries-heading">
     <div class="mv-section-header">
-      <h2 id="entries-heading">Check-In History ({records.length})</h2>
+      <h2 id="entries-heading">{t('history.logHeading', { count: records.length })}</h2>
       <button
         type="button"
         class="mv-btn mv-btn--primary mv-touch-target"
         onclick={() => appStore.navigate('/check-in')}
       >
-        New Check-In
+        {t('nav.checkIn')}
       </button>
     </div>
 
     {#if records.length === 0}
-      <p class="mv-muted">No check-ins recorded in the last {periodDays} days yet.</p>
+      <p class="mv-muted">{t('history.logEmpty', { days: periodDays })}</p>
     {:else}
       <ul class="mv-history-list">
         {#each records as item (item.clientUuid)}
@@ -297,13 +305,15 @@
             >
               <div>
                 <strong class="mv-capitalize">
-                  {item.confirmedEmotion ?? item.emotionDetected}
+                  {emotionLabel(item.confirmedEmotion ?? item.emotionDetected)}
                 </strong>
                 {#if item.secondaryEmotions.length > 0}
-                  <span class="mv-muted"> · {item.secondaryEmotions.join(', ')}</span>
+                  <span class="mv-muted">
+                    · {item.secondaryEmotions.map(emotionLabel).join(', ')}
+                  </span>
                 {/if}
                 <div class="mv-muted">
-                  {formatDate(item.timestamp)} at {formatTime(item.timestamp)} ·
+                  {formatDate(item.timestamp)} · {formatTime(item.timestamp)} ·
                   {item.processingType.toUpperCase()}
                 </div>
               </div>
@@ -314,8 +324,9 @@
               <div class="mv-history-detail">
                 <p>{item.coachResponse}</p>
                 <div class="mv-muted">
-                  Intensity: {item.intensity} · Confidence: {Math.round(item.confidence * 100)}% ·
-                  Tone: {item.toneLevel}
+                  {t('checkin.intensity', { value: intensityLabel(item.intensity) })} ·
+                  {t('checkin.confidence', { pct: Math.round(item.confidence * 100) })} ·
+                  {toneLabel(item.toneLevel)}
                 </div>
                 {#if item.userNotes}
                   <p class="mv-muted"><strong>Note:</strong> {item.userNotes}</p>
