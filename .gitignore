@@ -62,3 +62,8 @@ playwright-report/
 docker-data/
 postgres-data/
 redis-data/
+
+# Python / ML Training
+__pycache__/
+*.pyc
+.venv-ml/
